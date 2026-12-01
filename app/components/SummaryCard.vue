@@ -17,13 +17,24 @@
                 />
                 <div v-else class="corner-based">
                     <div
-                        class="relative overflow-hidden h-55 bg-accent-green corner-based flex flex-col items-start justify-between p-6 text-text-dark"
+                        class="relative overflow-hidden h-55 bg-accent-green corner-based flex flex-col items-start justify-between p-6 text-dark"
                     >
-                        <div class="relative z-10 flex flex-col justify-center flex-1 w-full">
+                        <div
+                            class="absolute z-1 bg-linear-to-t from-accent-green to-accent-green/5 left-0 right-0 top-0 bottom-0"
+                        />
+                        <picture class="absolute z-0 left-0 right-0 top-0 bottom-0">
+                            <source :srcset="basePicture + '.jxl'" type="image/jxl" />
+                            <img
+                                :src="basePicture + '.png'"
+                                alt="base-home"
+                                class="aspect-square w-full object-cover"
+                            />
+                        </picture>
+                        <div class="relative z-2 flex flex-col justify-center flex-1 w-full">
                             <p class="text-xs font-bold uppercase">Saldo Saat Ini</p>
                             <div class="flex items-center gap-2">
                                 <app-privacy v-if="isPrivacyAccepted" size="lg" color="white" />
-                                <h1 v-else class="text-4xl font-black tracking-tight">
+                                <h1 v-else class="text-4xl tracking-tight">
                                     {{ formattedBalance }}
                                 </h1>
                             </div>
@@ -124,6 +135,8 @@ const props = withDefaults(defineProps<Props>(), {
 defineEmits(["submit-budget"]);
 
 const { isPrivacyAccepted } = storeToRefs(usePrivacy());
+
+const basePicture = shallowRef("/images/base-home");
 
 const scrollContainer = ref<HTMLElement | null>(null);
 const activeIndex = ref(0);

@@ -46,14 +46,17 @@
                         <div
                             class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl ring-1 ring-dark bg-white"
                         >
-                                <picture>
-                                    <source :srcset="getAvatarUrl(state.profile_picture, 'jxl')" type="image/jxl" />
-                                    <img
-                                        :src="getAvatarUrl(state.profile_picture, 'png')"
-                                        :alt="state.profile_picture || 'profile-picture'"
-                                        class="size-full object-cover"
-                                    />
-                                </picture>
+                            <picture>
+                                <source
+                                    :srcset="getAvatarUrl(state.profile_picture, 'jxl')"
+                                    type="image/jxl"
+                                />
+                                <img
+                                    :src="getAvatarUrl(state.profile_picture, 'png')"
+                                    :alt="state.profile_picture || 'profile-picture'"
+                                    class="size-full object-cover"
+                                />
+                            </picture>
                         </div>
 
                         <div class="min-w-0 flex-1 relative">
@@ -192,18 +195,10 @@ const profileIcons = [
     "man-long-hair-happy.jxl",
     "man-short-hair.jxl",
     "man-tie-short-hair-happy.jxl",
-    "girl-happy-curly-hair.png",
-    "girl-happy-long-hair-without-masker.png",
-    "girl-happy-long-hair.png",
-    "girl-long-hair-happy-butterfly.png",
-    "girl-sad-masker.png",
-    "man-long-hair-happy.png",
-    "man-short-hair.png",
-    "man-tie-short-hair-happy.png",
 ];
 
-const getAvatarUrl = (icon: string, ext: 'png' | 'jxl' = 'png') => {
-    const base = icon.split('.')[0];
+const getAvatarUrl = (icon: string, ext: "png" | "jxl" = "png") => {
+    const base = icon.split(".")[0];
     return `/images/profile_icon/${base}.${ext}`;
 };
 
