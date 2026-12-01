@@ -5,7 +5,7 @@ const getIdentities = () => {
         full_name: supabase.value?.user_metadata?.full_name,
         email : supabase.value?.email,
         id : supabase.value?.id,
-        avatar : supabase.value?.user_metadata?.avatar ?? defaultAvatar,
+        avatar : supabase.value?.user_metadata?.avatar.replace('.jxl', '.png') ?? defaultAvatar,
     }
 }
 

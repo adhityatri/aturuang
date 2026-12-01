@@ -46,11 +46,14 @@
                         <div
                             class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl ring-1 ring-dark bg-white"
                         >
-                            <img
-                                :src="selectedAvatarUrl"
-                                :alt="state.profile_picture || 'profile-picture'"
-                                class="size-full object-cover"
-                            />
+                                <picture>
+                                    <source :srcset="getAvatarUrl(state.profile_picture, 'jxl')" type="image/jxl" />
+                                    <img
+                                        :src="getAvatarUrl(state.profile_picture, 'png')"
+                                        :alt="state.profile_picture || 'profile-picture'"
+                                        class="size-full object-cover"
+                                    />
+                                </picture>
                         </div>
 
                         <div class="min-w-0 flex-1 relative">
@@ -100,11 +103,14 @@
                                 "
                                 @click="state.profile_picture = icon"
                             >
-                                <img
-                                    :src="getAvatarUrl(icon)"
-                                    :alt="icon"
-                                    class="aspect-square w-full object-cover"
-                                />
+                                <picture>
+                                    <source :srcset="getAvatarUrl(icon, 'jxl')" type="image/jxl" />
+                                    <img
+                                        :src="getAvatarUrl(icon, 'png')"
+                                        :alt="icon"
+                                        class="aspect-square w-full object-cover"
+                                    />
+                                </picture>
 
                                 <span
                                     v-if="state.profile_picture === icon"
@@ -178,6 +184,14 @@ const schema = valibot.object({
 });
 
 const profileIcons = [
+    "girl-happy-curly-hair.jxl",
+    "girl-happy-long-hair-without-masker.jxl",
+    "girl-happy-long-hair.jxl",
+    "girl-long-hair-happy-butterfly.jxl",
+    "girl-sad-masker.jxl",
+    "man-long-hair-happy.jxl",
+    "man-short-hair.jxl",
+    "man-tie-short-hair-happy.jxl",
     "girl-happy-curly-hair.png",
     "girl-happy-long-hair-without-masker.png",
     "girl-happy-long-hair.png",
@@ -188,17 +202,14 @@ const profileIcons = [
     "man-tie-short-hair-happy.png",
 ];
 
-const getAvatarUrl = (icon: string) => {
-    return `${useRuntimeConfig().public.supabaseUrl}/storage/v1/object/public/yothro/${icon}`;
+const getAvatarUrl = (icon: string, ext: 'png' | 'jxl' = 'png') => {
+    const base = icon.split('.')[0];
+    return `/images/profile_icon/${base}.${ext}`;
 };
 
 const state = reactive({
     profile_picture: getIdentities()?.avatar || profileIcons[0],
     full_name: getIdentities()?.full_name || "",
-});
-
-const selectedAvatarUrl = computed(() => {
-    return getAvatarUrl(state.profile_picture);
 });
 
 const isOpen = ref<boolean>(false);
