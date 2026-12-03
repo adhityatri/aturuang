@@ -7,6 +7,7 @@ const items = [
     { name: "wallets", icon: "solar:wallet-2-bold", label: "kantong" },
     { name: "category-page", icon: "icon-park-solid:category-management", label: "Kategori" },
     { name: "wishlist-page", icon: "solar:clipboard-list-linear", label: "Impian" },
+    { name: "assets-page", icon: "solar:car-linear", label: "Aset" },
 ];
 </script>
 
