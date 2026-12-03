@@ -23,9 +23,9 @@
                             class="absolute z-1 bg-linear-to-t from-accent-green to-accent-green/5 left-0 right-0 top-0 bottom-0"
                         />
                         <picture class="absolute z-0 left-0 right-0 top-0 bottom-0">
-                            <source :srcset="basePicture + '.jxl'" type="image/jxl" />
+                            <source v-if="!homeStore.url" :srcset="basePicture + '.jxl'" type="image/jxl" />
                             <img
-                                :src="basePicture + '.png'"
+                                :src="homeStore.url ?? basePicture + '.png'"
                                 alt="base-home"
                                 class="aspect-square w-full object-cover"
                             />
@@ -113,6 +113,7 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import { onMounted } from "vue";
 
 interface Props {
     currentBalance?: number;
@@ -137,6 +138,8 @@ defineEmits(["submit-budget"]);
 const { isPrivacyAccepted } = storeToRefs(usePrivacy());
 
 const basePicture = shallowRef("/images/base-home");
+const homeStore = useHomePicture();
+onMounted(() => homeStore.getHomePicture());
 
 const scrollContainer = ref<HTMLElement | null>(null);
 const activeIndex = ref(0);

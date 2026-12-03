@@ -1,5 +1,5 @@
 <template>
-    <div class="relative flex min-h-dvh flex-1 flex-col overflow-hidden main-bg">
+    <div class="relative flex min-h-dvh flex-1 flex-col overflow-hidden main-bg pb-22">
         <!-- Header -->
         <section class="relative overflow-hidden rounded-b-[4rem] px-4 pb-10 pt-6 text-dark">
             <div class="relative z-1 mt-8 flex flex-col items-center justify-center text-center">
@@ -28,6 +28,7 @@
         <!-- Content -->
         <div class="flex flex-1 flex-col px-4 pb-6 gap-4">
             <profile-form />
+            <profile-home-picture />
 
             <UButton
                 size="xl"
