@@ -4,7 +4,7 @@
         :dismissible="false"
         title="General Setting"
         side="bottom"
-        :ui="{ content: 'main-bg rounded-t-4xl corner-squircle' }"
+        :ui="{ content: 'h-[90%] main-bg rounded-t-4xl corner-squircle' }"
     >
         <UButton
             size="xl"
@@ -80,7 +80,7 @@
                     <div class="mt-6">
                         <div class="mb-3 flex items-start justify-between text-dark">
                             <div>
-                                <h3 class="text-sm font-black uppercase">Pilih Avatar</h3>
+                                <h3 class="text-sm font-black capitalize">Pilih Avatar</h3>
                                 <p class="text-xs">
                                     Tap salah satu avatar untuk mengganti foto profil.
                                 </p>
@@ -125,14 +125,18 @@
                         </div>
                     </div>
 
+                    <div class="mt-4 pt-4 border-t border-dark/10">
+                        <ProfileHomePicture ref="homePicture" />
+                    </div>
+
                     <!-- Form -->
                     <UForm
-                        class="z-1 mt-6 w-full"
+                        class="z-1 mt-6 w-full flex flex-col gap-4"
                         :schema="schema"
                         :state="state"
                         @submit="onSubmit"
                     >
-                        <UFormField label="Email" name="email" class="mb-4 w-full">
+                        <UFormField label="Email" name="email" class="w-full">
                             <UInput
                                 :value="getIdentities()?.email"
                                 size="xl"
@@ -145,7 +149,7 @@
                             />
                         </UFormField>
 
-                        <UFormField label="Nama Lengkap" name="full_name" class="mb-4 w-full">
+                        <UFormField label="Nama Lengkap" name="full_name" class="w-full">
                             <UInput
                                 v-model="state.full_name"
                                 placeholder="Nama Lengkap"
@@ -162,9 +166,9 @@
                             block
                             size="xl"
                             type="submit"
-                            :loading="profileStore?.isLoading"
+                            :loading="saving"
                             :ui="{
-                                base: 'mt-6 rounded-4xl corner-squircle bg-white-smooth px-6 py-4 text-sm font-black tracking-wide text-dark disabled:bg-neutral-300 disabled:text-secondary',
+                                base: 'rounded-4xl corner-squircle bg-accent-green mt-8 px-6 py-4 text-sm font-black tracking-wide text-dark disabled:bg-neutral-300 disabled:text-secondary',
                             }"
                         >
                             Simpan Perubahan
@@ -208,10 +212,27 @@ const state = reactive({
 });
 
 const isOpen = ref<boolean>(false);
+const saving = ref(false);
 const profileStore = useProfile();
+const homePicture = ref<{ upload: () => Promise<boolean>; hasPending: boolean } | null>(null);
 
 const onSubmit = async () => {
-    await profileStore.updateProfile(state.full_name, state.profile_picture);
-    isOpen.value = false;
+    if (saving.value) return;
+
+    saving.value = true;
+    try {
+        await profileStore.updateProfile(state.full_name, state.profile_picture);
+
+        if (homePicture.value?.hasPending) {
+            const uploaded = await homePicture.value.upload();
+            if (!uploaded) return;
+        }
+
+        isOpen.value = false;
+    } catch {
+        // Profile store and home picture component already report their errors.
+    } finally {
+        saving.value = false;
+    }
 };
 </script>

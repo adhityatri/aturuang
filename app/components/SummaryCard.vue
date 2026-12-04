@@ -20,10 +20,14 @@
                         class="relative overflow-hidden h-55 bg-accent-green corner-based flex flex-col items-start justify-between p-6 text-dark"
                     >
                         <div
-                            class="absolute z-1 bg-linear-to-t from-accent-green to-accent-green/5 left-0 right-0 top-0 bottom-0"
+                            class="absolute z-1 bg-[radial-gradient(circle_at_bottom_left,var(--color-accent-green)_20%,transparent_100%)] left-0 right-0 top-0 bottom-0"
                         />
                         <picture class="absolute z-0 left-0 right-0 top-0 bottom-0">
-                            <source v-if="!homeStore.url" :srcset="basePicture + '.jxl'" type="image/jxl" />
+                            <source
+                                v-if="!homeStore.url"
+                                :srcset="basePicture + '.jxl'"
+                                type="image/jxl"
+                            />
                             <img
                                 :src="homeStore.url ?? basePicture + '.png'"
                                 alt="base-home"

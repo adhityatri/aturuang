@@ -30,15 +30,7 @@ export const useProfile = defineStore("profile-store", () => {
         },
       });
 
-      if (error) {
-        console.error("Error updating profile:", error);
-        useToast().add({
-          title: "Update Profile",
-          description: "Failed to update profile.",
-          color: "error",
-        });
-        throw error;
-      }
+      if (error) throw error;
 
       useToast().add({
         title: "Update Profile",
@@ -50,10 +42,10 @@ export const useProfile = defineStore("profile-store", () => {
       console.error("Error in updateProfile:", err);
       useToast().add({
         title: "Update Profile",
-        description: "An unexpected error occurred.",
+        description: "Failed to update profile.",
         color: "error",
       });
-      return err;
+      throw err;
     }
   };
 

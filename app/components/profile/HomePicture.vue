@@ -48,42 +48,36 @@ const onDrop = (event: DragEvent) => {
 };
 
 const upload = async () => {
-    if (!file.value || store.loading) return;
+    if (!file.value) return false;
 
     try {
         await store.uploadHomePicture(file.value);
         clearPreview();
         file.value = null;
         if (input.value) input.value.value = "";
-        toast.add({
-            title: "Tersimpan",
-            description: "Foto rumah berhasil diperbarui",
-            color: "success",
-        });
+        return true;
     } catch (err) {
         toast.add({
             title: "Gagal mengunggah",
             description: err instanceof Error ? err.message : "Coba lagi",
             color: "error",
         });
+        return false;
     }
 };
+
+const hasPending = computed(() => !!file.value);
+
+defineExpose({ upload, hasPending });
 </script>
 
 <template>
-    <div class="corner-based flex flex-col gap-3 bg-white p-4 shadow-lg shadow-base-color">
-        <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <span
-                    class="flex size-10 items-center justify-center rounded-xl bg-accent-green text-dark"
-                >
-                    <UIcon name="solar:home-2-linear" class="text-xl" />
-                </span>
-                <div>
-                    <p class="text-sm font-black text-dark">Foto Rumah</p>
-                    <p class="text-[11px] text-neutral-400">Sesuaikan foto rumah kamu.</p>
-                </div>
-            </div>
+    <div class="corner-based flex flex-col gap-3">
+        <div class="flex flex-col">
+            <!-- <div class="flex items-center gap-3"> -->
+            <p class="text-sm font-black text-dark">Foto Rumah</p>
+            <p class="text-[11px] text-neutral-400">Sesuaikan foto rumah kamu.</p>
+            <!-- </div> -->
         </div>
 
         <div class="relative w-full overflow-hidden rounded-xl bg-white-smooth">
@@ -101,7 +95,7 @@ const upload = async () => {
                     <div class="text-xs font-bold text-dark">
                         Choose a file or drag & drop it here.
                     </div>
-                    <div class="text-[10px] text-neutral-400">
+                    <div id="home-picture-help" class="text-[10px] text-neutral-400">
                         PNG, JPG, JXL formats, up to 5 MB.
                     </div>
                     <UButton
@@ -135,20 +129,12 @@ const upload = async () => {
         <input
             id="home-picture-input"
             ref="input"
+            name="home_picture"
             type="file"
             accept="image/png,image/jpg,image/jpeg,image/jxl"
-            class="hidden"
+            aria-describedby="home-picture-help"
+            class="sr-only"
             @change="onSelect"
-        />
-
-        <UButton
-            block
-            :loading="store.loading"
-            :disabled="!file || store.loading"
-            label="Simpan Foto"
-            icon="solar:upload-linear"
-            class="corner-based bg-accent-green font-black text-dark disabled:bg-neutral-300 disabled:text-neutral-500"
-            @click="upload"
         />
     </div>
 </template>

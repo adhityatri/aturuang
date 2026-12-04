@@ -28,7 +28,6 @@
         <!-- Content -->
         <div class="flex flex-1 flex-col px-4 pb-6 gap-4">
             <profile-form />
-            <profile-home-picture />
 
             <UButton
                 size="xl"
