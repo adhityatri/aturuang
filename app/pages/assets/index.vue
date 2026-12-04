@@ -20,6 +20,7 @@ type filterValue = (typeof filters)[number]["value"];
 const activeFilter = ref<filterValue>("all");
 const search = ref("");
 const debouncedSearch = refDebounced(search, 300);
+const isFilterOpen = ref(false);
 
 const openCreate = ref(false);
 const isSaving = ref(false);
@@ -33,6 +34,8 @@ const isDeleting = ref(false);
 const assets = computed(() => assetStore.assets);
 const normalizedSearch = computed(() => debouncedSearch.value.trim().toLowerCase());
 const isSearching = computed(() => normalizedSearch.value.length > 0);
+
+const bannerImage = shallowRef('/images/home-assets')
 
 const filteredAssets = computed(() =>
   filterAssets(assets.value, {
@@ -163,12 +166,25 @@ await useAsyncData("assets-data", () => assetStore.getAssets(), {
       @submit="handleSubmit"
     />
 
-    <div class="w-full px-4 pb-2 mb-2">
+    <div class="m-4 rounded-4xl corner-squircle shadow-xl shadow-base-color object-cover relative overflow-hidden">
+        <picture class="min-h-50 w-full rounded-4xl corner-squircle">
+            <source
+                :srcset="bannerImage + '.jxl'"
+                type="image/jxl"
+            />
+            <img
+                :src="bannerImage + '.avif'"
+                alt="banner-assets"
+                class="size-full object-cover"
+            />
+        </picture>
+    </div>
+
+    <div class="flex w-full gap-2 px-4 pb-2 mb-2">
       <UInput
         v-model="search"
         icon="i-lucide-search"
-        class="w-full"
-        size="xl"
+        class="w-full flex-1 size-12 shadow-xl shadow-base-color"
         variant="outline"
         placeholder="Cari nama aset"
         aria-label="Cari aset"
@@ -187,19 +203,18 @@ await useAsyncData("assets-data", () => assetStore.getAssets(), {
           />
         </template>
       </UInput>
-    </div>
-
-    <div class="flex items-center gap-2 overflow-x-auto px-4 py-2">
-      <button
-        v-for="tab in filters"
-        :key="tab.value"
-        type="button"
-        class="corner-based shadow-xl shadow-base-color ring-1 ring-dark/4 shrink-0 px-3 py-2 text-[10px] font-black uppercase transition-all active:scale-95"
-        :class="activeFilter === tab.value ? 'bg-dark text-white' : 'bg-white text-dark/60'"
-        @click="activeFilter = tab.value"
+      <UButton
+        color="neutral"
+        variant="outline"
+        size="lg"
+        class="size-12 place-content-center corner-based shadow-xl shadow-base-color "
+        @click="isFilterOpen = true"
       >
-        {{ tab.label }}
-      </button>
+         <UIcon
+            :name="filters.find((tab) => tab.value === activeFilter)?.icon ?? 'i-lucide-sliders-horizontal'"
+            class="text-base"
+          />
+      </UButton>
     </div>
 
     <div class="flex flex-1 overflow-y-auto pb-22">
@@ -213,6 +228,30 @@ await useAsyncData("assets-data", () => assetStore.getAssets(), {
         @remove="askRemove"
       />
     </div>
+
+    <USlideover
+      v-model:open="isFilterOpen"
+      side="bottom"
+      :ui="{ content: 'rounded-t-2xl' }"
+      title="Filter Aset"
+    >
+      <template #body>
+        <div class="flex flex-col gap-2 py-2">
+          <button
+            v-for="tab in filters"
+            :key="tab.value"
+            type="button"
+            class="corner-based flex items-center gap-3 px-4 py-3 text-left text-xs font-black uppercase transition-all ring-1 ring-dark/5"
+            :class="activeFilter === tab.value ? 'bg-dark text-white' : 'bg-white text-dark/70'"
+            @click="activeFilter = tab.value; isFilterOpen = false"
+          >
+            <UIcon :name="tab.icon" class="text-lg" />
+            <span class="flex-1">{{ tab.label }}</span>
+            <UIcon v-if="activeFilter === tab.value" name="i-lucide-check" class="text-lg" />
+          </button>
+        </div>
+      </template>
+    </USlideover>
 
     <UModal v-model:open="isConfirmOpen">
       <template #content>
