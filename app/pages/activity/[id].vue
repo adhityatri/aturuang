@@ -65,9 +65,21 @@
 
                             <div class="min-w-0 flex-1">
                                 <p class="text-xs uppercase tracking-wider text-dark">Kantong</p>
-                                <p class="mt-1 text-sm font-black text-dark">
-                                    {{ detail?.wallet_name || "-" }}
-                                </p>
+                                <div class="flex items-center justify-between mt-1">
+                                    <p class="text-sm font-black text-dark">
+                                        {{ detail?.wallet_name || "-" }}
+                                    </p>
+                                    <UButton
+                                        size="sm"
+                                        variant="ghost"
+                                        color="neutral"
+                                        class="text-xs px-2 py-1"
+                                        @click="openWalletChange = true"
+                                    >
+                                        <UIcon name="lucide:swap-horizontal" class="text-base" />
+                                        Ubah
+                                    </UButton>
+                                </div>
                             </div>
                         </div>
 
@@ -109,16 +121,83 @@
                     </div>
                 </section>
 
-                <section class="mt-5">
+                <section class="mt-5 flex gap-3">
                     <UButton
                         block
                         size="lg"
-                        class="mt-5 rounded-4xl corner-squircle shadow-xl shadow-base-color bg-accent-red/90 py-4 font-black uppercase text-white hover:bg-accent-red/90"
+                        class="flex-1 rounded-4xl corner-squircle shadow-xl shadow-base-color bg-accent-red/90 py-4 font-black uppercase text-white hover:bg-accent-red/90"
                         @click="isConfirmOpen = true"
                     >
-                        Remove
+                        Hapus
                     </UButton>
                 </section>
+
+                <!-- Wallet Change Slideover -->
+                <USlideover
+                    v-model:open="openWalletChange"
+                    title="Ubah Kantong"
+                    side="bottom"
+                    :ui="{ content: 'main-bg rounded-t-4xl corner-squircle' }"
+                >
+                    <template #header>
+                        <div class="flex flex-1 items-start justify-between mt-2">
+                            <div>
+                                <h1 class="text-xl text-dark">Pilih Kantong Baru</h1>
+                                <p class="text-sm text-dark/70">
+                                    Saldo kantong lama & baru akan disesuaikan otomatis.
+                                </p>
+                            </div>
+                            <UButton
+                                icon="lucide:x"
+                                color="neutral"
+                                variant="ghost"
+                                @click="openWalletChange = false"
+                            />
+                        </div>
+                    </template>
+                    <template #body>
+                        <div class="px-4 py-6 space-y-3">
+                            <button
+                                v-for="wallet in userWallets"
+                                :key="wallet.id"
+                                type="button"
+                                :disabled="wallet.id === detail?.wallet_id || isChangingWallet"
+                                class="w-full flex items-center justify-between p-4 rounded-2xl corner-squircle bg-white ring-1 ring-neutral-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed hover:bg-neutral-50"
+                                @click="changeWallet(wallet.id)"
+                            >
+                                <div class="flex items-center gap-3">
+                                    <div
+                                        class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent-green/10 text-accent-green"
+                                    >
+                                        <UIcon name="solar:wallet-2-bold" class="text-xl" />
+                                    </div>
+                                    <div>
+                                        <p class="font-black text-dark">{{ wallet.name }}</p>
+                                        <p class="text-xs text-neutral-500">
+                                            Saldo: {{ useFormatPriceIntl(wallet.amount || 0) }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div
+                                    v-if="wallet.id === detail?.wallet_id"
+                                    class="text-xs font-medium text-accent-green"
+                                >
+                                    Saat ini
+                                </div>
+                                <UIcon
+                                    v-else-if="isChangingWallet && selectedWalletId === wallet.id"
+                                    name="lucide:loader"
+                                    class="size-5 text-accent-green animate-spin"
+                                />
+                                <UIcon
+                                    v-else
+                                    name="lucide:chevron-right"
+                                    class="size-5 text-neutral-400"
+                                />
+                            </button>
+                        </div>
+                    </template>
+                </USlideover>
 
                 <UModal v-model:open="isConfirmOpen">
                     <template #content>
@@ -178,6 +257,7 @@ const route = useRoute();
 const id = computed(() => route.params.id?.toString());
 
 const transactionsStore = useTransactionsStore();
+const walletsStore = useWallets();
 
 await useAsyncData(
     `transactions-detail-${id.value}`,
@@ -185,7 +265,10 @@ await useAsyncData(
     { lazy: true, server: false },
 );
 
+await walletsStore.getWallets();
+
 const detail = computed(() => transactionsStore.transactionDetail);
+const userWallets = computed(() => walletsStore.wallets);
 
 const isExpense = computed(() => detail.value?.category_type === "expenses");
 
@@ -195,6 +278,9 @@ const transactionIcon = computed(() => {
 
 const isConfirmOpen = ref(false);
 const isDeleting = ref(false);
+const openWalletChange = ref(false);
+const isChangingWallet = ref(false);
+const selectedWalletId = ref<string | null>(null);
 
 const handleRemove = async () => {
     isDeleting.value = true;
@@ -210,6 +296,31 @@ const handleRemove = async () => {
         navigateTo({ name: "transactions-page", replace: true });
     } else {
         useToast().add({ title: "Error", description: result?.message, color: "error" });
+    }
+};
+
+const changeWallet = async (newWalletId: string) => {
+    if (!detail.value || isChangingWallet.value) return;
+
+    isChangingWallet.value = true;
+    selectedWalletId.value = newWalletId;
+
+    const result = await transactionsStore.updateTransactionWallet(id.value || "", newWalletId);
+
+    isChangingWallet.value = false;
+    selectedWalletId.value = null;
+
+    if (result?.success) {
+        useToast().add({
+            title: "Berhasil",
+            description: "Kantong transaksi diperbarui",
+            color: "success",
+        });
+        openWalletChange.value = false;
+        await walletsStore.getWallets(true);
+        await transactionsStore.getTransactionsWithCategoryById(id.value || "");
+    } else {
+        useToast().add({ title: "Error", description: result?.error, color: "error" });
     }
 };
 </script>

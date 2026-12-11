@@ -271,6 +271,82 @@ const useTransactionsStore = defineStore("transactions-store", () => {
     }
   };
 
+  const updateTransactionWallet = async (
+    id: string,
+    newWalletId: string,
+  ) => {
+    if (!user.value) return;
+    try {
+      const { data: tx } = await supabaseClient
+        .from("transactions")
+        .select("amount, wallet_id, category_id")
+        .eq("id", id)
+        .single();
+      if (!tx) throw new Error("Transaksi tidak ditemukan");
+
+      if (tx.wallet_id === newWalletId) {
+        return { success: true, message: "Wallet sama, tidak ada perubahan" };
+      }
+
+      const { data: cat } = await supabaseClient
+        .from("categories")
+        .select("type")
+        .eq("id", tx.category_id)
+        .single();
+
+      const isExpense = cat?.type === "expenses";
+      const amount = Number(tx.amount) || 0;
+      const adjExpense = isExpense ? amount : -amount;
+      const adjIncome = isExpense ? -amount : amount;
+
+      if (tx.wallet_id) {
+        const { data: oldWallet } = await supabaseClient
+          .from("wallets")
+          .select("amount")
+          .eq("id", tx.wallet_id)
+          .single();
+        if (oldWallet) {
+          await supabaseClient
+            .from("wallets")
+            .update({ amount: oldWallet.amount + adjExpense })
+            .eq("id", tx.wallet_id);
+        }
+      }
+
+      const { data: newWallet } = await supabaseClient
+        .from("wallets")
+        .select("amount")
+        .eq("id", newWalletId)
+        .single();
+      if (newWallet) {
+        await supabaseClient
+          .from("wallets")
+          .update({ amount: newWallet.amount + adjIncome })
+          .eq("id", newWalletId);
+      }
+
+      const { error: updErr } = await supabaseClient
+        .from("transactions")
+        .update({ wallet_id: newWalletId })
+        .eq("id", id);
+      if (updErr) throw updErr;
+
+      transactionsList.value = transactionsList.value.map((t) =>
+        String(t.id) === String(id) ? { ...t, wallet_id: newWalletId } : t,
+      );
+      summaryTransactions.value = summaryTransactions.value.map((t) =>
+        String(t.id) === String(id) ? { ...t, wallet_id: newWalletId } : t,
+      );
+      if (transactionDetail.value && String(transactionDetail.value.id) === String(id)) {
+        transactionDetail.value = { ...transactionDetail.value, wallet_id: newWalletId };
+      }
+
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  };
+
   const fetchTransactionsByPeriod = async (period: { start: Date; end: Date }) => {
     const { data, error } = await supabaseClient
       .from("transactions")
@@ -410,6 +486,7 @@ const useTransactionsStore = defineStore("transactions-store", () => {
     get_transactions_by_month,
     getTransactionsWithCategory,
     deleteTransaction,
+    updateTransactionWallet,
     getTransactionsCurrentMonth,
     getPreviousMonthTransactions,
     addTransactions,
