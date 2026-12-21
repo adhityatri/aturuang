@@ -111,7 +111,7 @@ defineExpose({ upload, hasPending });
             <template v-else>
                 <div class="group relative aspect-video w-full">
                     <img
-                        :src="previewUrl ?? store.url ?? '/images/base-home.png'"
+                        :src="previewUrl ?? store.url ?? '/images/base-home.jpg'"
                         alt="Foto rumah"
                         class="size-full object-cover"
                     />

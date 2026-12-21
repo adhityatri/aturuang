@@ -7,32 +7,32 @@
 
             <main class="px-4 pb-8 pt-4">
                 <!-- Amount Summary -->
-                <section
-                    class="relative flex flex-col items-center corner-based shadow-xl shadow-base-color bg-accent-green py-8 px-6"
-                >
+                <section class="relative flex flex-col justify-center items-start px-4 h-30">
                     <div class="relative z-1">
-                        <div class="flex flex-col items-center justify-center">
-                            <p class="text-lg tracking-wide text-dark">Total Transaksi</p>
+                        <div class="flex flex-col items-start justify-center">
+                            <p class="text-lg font-medium text-dark">Total Transaksi</p>
 
-                            <h1 class="text-4xl font-black leading-none text-dark">
-                                {{ isExpense ? "-" : "+" }}
+                            <h1
+                                class="text-3xl font-black text-accent-green my-1"
+                                :class="{ 'text-accent-red': isExpense }"
+                            >
                                 {{ useFormatPriceIntl(detail?.amount || 0) }}
                             </h1>
-
-                            <div
-                                class="mt-4 flex items-center gap-2 rounded-4xl corner-squircle px-3 py-2 text-[10px] bg-white-smooth/40 font-black uppercase"
-                                :class="isExpense ? 'text-accent-red' : 'text-accent-blue'"
-                            >
-                                <UIcon :name="transactionIcon" class="text-lg" />
-                                {{ detail?.category_name || "-" }}
-                            </div>
+                            <p class="text-xs flex gap-2 items-center">
+                                <UIcon name="solar:calendar-linear" class="text-sm" />
+                                {{
+                                    useDateFormat(detail?.created_at, "dddd, DD MMMM YYYY", {
+                                        locales: "ID",
+                                    })
+                                }}
+                            </p>
                         </div>
                     </div>
                 </section>
 
                 <!-- Detail Info -->
                 <section
-                    class="relative overflow-hidden mt-5 rounded-4xl shadow-xl shadow-base-color px-4 py-6"
+                    class="relative overflow-hidden mt-5 rounded-4xl shadow-xl shadow-base-color px-4 py-6 border-t border-dark/4 bg-white"
                 >
                     <div class="py-4 mb-4">
                         <h2 class="text-md font-black text-dark">Detail Transaksi</h2>
@@ -41,7 +41,7 @@
                     <div class="flex flex-col divide-y divide-dashed divide-neutral-300">
                         <div class="flex items-start gap-3 py-4 first:pt-0">
                             <div
-                                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-green text-dark"
+                                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-dark/10 text-dark"
                             >
                                 <UIcon name="solar:hashtag-linear" class="text-xl" />
                             </div>
@@ -50,7 +50,7 @@
                                 <p class="text-xs uppercase tracking-wider text-dark">
                                     ID Transaksi
                                 </p>
-                                <p class="mt-1 break-all text-sm font-black text-dark">
+                                <p class="mt-1 break-all text-xs font-black text-dark">
                                     {{ detail?.id || "-" }}
                                 </p>
                             </div>
@@ -58,55 +58,41 @@
 
                         <div class="flex items-start gap-3 py-4">
                             <div
-                                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-green text-dark"
+                                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-dark/10 text-dark"
                             >
                                 <UIcon name="solar:wallet-2-bold" class="text-xl" />
                             </div>
 
-                            <div class="min-w-0 flex-1">
-                                <p class="text-xs uppercase tracking-wider text-dark">Kantong</p>
-                                <div class="flex items-center justify-between mt-1">
-                                    <p class="text-sm font-black text-dark">
-                                        {{ detail?.wallet_name || "-" }}
+                            <div class="min-w-0 flex flex-1 justify-between">
+                                <div>
+                                    <p class="text-xs uppercase tracking-wider text-dark">
+                                        Kantong
                                     </p>
-                                    <UButton
-                                        size="sm"
-                                        variant="ghost"
-                                        color="neutral"
-                                        class="text-xs px-2 py-1"
-                                        @click="openWalletChange = true"
-                                    >
-                                        <UIcon name="lucide:swap-horizontal" class="text-base" />
-                                        Ubah
-                                    </UButton>
+                                    <div class="flex items-center justify-between mt-1">
+                                        <p class="text-sm font-black text-dark">
+                                            {{ detail?.wallet_name || "-" }}
+                                        </p>
+                                    </div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <div class="flex items-start gap-3 py-4">
-                            <div
-                                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-green text-dark"
-                            >
-                                <UIcon name="solar:calendar-linear" class="text-xl" />
-                            </div>
-
-                            <div class="min-w-0 flex-1">
-                                <p class="text-xs uppercase tracking-wider text-dark">
-                                    Tanggal Transaksi
-                                </p>
-                                <p class="mt-1 text-sm font-black text-dark">
-                                    {{
-                                        useDateFormat(detail?.created_at, "dddd, DD MMMM YYYY", {
-                                            locales: "ID",
-                                        })
-                                    }}
-                                </p>
+                                <UButton
+                                    size="sm"
+                                    variant="soft"
+                                    color="neutral"
+                                    class="py-2 px-4 text-xs text-dark"
+                                    @click="openWalletChange = true"
+                                >
+                                    <UIcon
+                                        name="solar:square-transfer-horizontal-outline"
+                                        class="text-sm"
+                                    />
+                                    Ubah
+                                </UButton>
                             </div>
                         </div>
 
                         <div class="flex items-start gap-3 py-4 last:pb-0">
                             <div
-                                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-green text-dark"
+                                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-dark/10 text-dark"
                             >
                                 <UIcon name="solar:notes-linear" class="text-xl" />
                             </div>
@@ -132,72 +118,14 @@
                     </UButton>
                 </section>
 
-                <!-- Wallet Change Slideover -->
-                <USlideover
-                    v-model:open="openWalletChange"
-                    title="Ubah Kantong"
-                    side="bottom"
-                    :ui="{ content: 'main-bg rounded-t-4xl corner-squircle' }"
-                >
-                    <template #header>
-                        <div class="flex flex-1 items-start justify-between mt-2">
-                            <div>
-                                <h1 class="text-xl text-dark">Pilih Kantong Baru</h1>
-                                <p class="text-sm text-dark/70">
-                                    Saldo kantong lama & baru akan disesuaikan otomatis.
-                                </p>
-                            </div>
-                            <UButton
-                                icon="lucide:x"
-                                color="neutral"
-                                variant="ghost"
-                                @click="openWalletChange = false"
-                            />
-                        </div>
-                    </template>
-                    <template #body>
-                        <div class="px-4 py-6 space-y-3">
-                            <button
-                                v-for="wallet in userWallets"
-                                :key="wallet.id"
-                                type="button"
-                                :disabled="wallet.id === detail?.wallet_id || isChangingWallet"
-                                class="w-full flex items-center justify-between p-4 rounded-2xl corner-squircle bg-white ring-1 ring-neutral-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed hover:bg-neutral-50"
-                                @click="changeWallet(wallet.id)"
-                            >
-                                <div class="flex items-center gap-3">
-                                    <div
-                                        class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent-green/10 text-accent-green"
-                                    >
-                                        <UIcon name="solar:wallet-2-bold" class="text-xl" />
-                                    </div>
-                                    <div>
-                                        <p class="font-black text-dark">{{ wallet.name }}</p>
-                                        <p class="text-xs text-neutral-500">
-                                            Saldo: {{ useFormatPriceIntl(wallet.amount || 0) }}
-                                        </p>
-                                    </div>
-                                </div>
-                                <div
-                                    v-if="wallet.id === detail?.wallet_id"
-                                    class="text-xs font-medium text-accent-green"
-                                >
-                                    Saat ini
-                                </div>
-                                <UIcon
-                                    v-else-if="isChangingWallet && selectedWalletId === wallet.id"
-                                    name="lucide:loader"
-                                    class="size-5 text-accent-green animate-spin"
-                                />
-                                <UIcon
-                                    v-else
-                                    name="lucide:chevron-right"
-                                    class="size-5 text-neutral-400"
-                                />
-                            </button>
-                        </div>
-                    </template>
-                </USlideover>
+                <WalletChangeWalletSlideover
+                    v-model="openWalletChange"
+                    :detail="detail"
+                    :user-wallets="userWallets"
+                    :is-changing-wallet="isChangingWallet"
+                    :selected-wallet-id="selectedWalletId"
+                    @change-wallet="changeWallet"
+                />
 
                 <UModal v-model:open="isConfirmOpen">
                     <template #content>

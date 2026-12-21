@@ -7,22 +7,19 @@
             <main class="px-4 pb-6 pt-4">
                 <!-- Hero -->
                 <section
-                    class="relative overflow-hidden rounded-4xl corner-squircle bg-accent-green p-6 shadow-xl shadow-base-color"
+                    class="relative overflow-hidden rounded-4xl corner-squircle bg-dark/2 p-6 shadow-xl shadow-base-color"
                 >
                     <div class="relative z-1 flex items-center gap-4">
                         <div
-                            class="flex size-20 shrink-0 items-center justify-center rounded-3xl bg-dark"
+                            class="flex size-20 shrink-0 items-center justify-center rounded-4xl corner-squircle bg-dark/40"
                         >
-                            <UIcon
-                                name="solar:chat-round-dots-bold"
-                                class="text-4xl text-white-smooth"
-                            />
+                            <UIcon name="solar:chat-round-dots-bold" class="text-4xl text-dark" />
                         </div>
 
                         <div class="min-w-0 flex-1">
-                            <h1 class="text-2xl font-black leading-tight text-dark">Kirim Saran</h1>
+                            <h1 class="font-black leading-tight text-dark">Kirim Saran</h1>
 
-                            <p class="text-sm font-medium leading-5">
+                            <p class="text-sm text-dark/70">
                                 Bantu kami membuat aplikasi ini lebih nyaman dan berguna.
                             </p>
                         </div>
@@ -30,9 +27,17 @@
                 </section>
 
                 <!-- Form -->
-                <section class="mt-5 rounded-4xl bg-dark/4 shadow-lg shadow-base-color py-6 px-4">
+                <section class="mt-5 rounded-4xl bg-white shadow-lg shadow-base-color py-6 px-4">
                     <div class="mb-4">
                         <h2 class="text-lg font-black text-dark">Saran dan Masukan</h2>
+                    </div>
+
+                    <div
+                        class="rounded-2xl bg-accent-red/50 my-4 p-3 text-xs font-bold leading-5 text-dark"
+                    >
+                        <span class="font-black uppercase">Catatan:</span>
+                        Masukan kamu akan membantu kami memperbaiki fitur, tampilan, dan pengalaman
+                        penggunaan aplikasi.
                     </div>
 
                     <UForm class="w-full" :schema="schema" :state="state" @submit="onSubmit">
@@ -59,18 +64,10 @@
                                 :rows="5"
                                 :ui="{
                                     root: 'w-full',
-                                    base: 'rounded-4xl corner-squircle  bg-white-smooth px-4 py-4 text-md font-medium text-dark',
+                                    base: 'bg-white-smooth px-4 py-4 text-md font-medium text-dark',
                                 }"
                             />
                         </UFormField>
-
-                        <div
-                            class="rounded-2xl bg-accent-red/50 p-3 text-xs font-bold leading-5 text-dark"
-                        >
-                            <span class="font-black uppercase">Catatan:</span>
-                            Masukan kamu akan membantu kami memperbaiki fitur, tampilan, dan
-                            pengalaman penggunaan aplikasi.
-                        </div>
 
                         <UButton
                             block
@@ -104,9 +101,9 @@
                             color="neutral"
                             variant="ghost"
                             :ui="{
-                                base: 'flex size-11 items-center justify-center rounded-2xl bg-accent-green p-0 text-dark',
+                                base: 'flex size-11 items-center justify-center rounded-2xl corner-squircle bg-dark/10 p-0 text-dark',
                             }"
-                            @click="refresh"
+                            @click="refresh()"
                         />
                     </div>
 
@@ -131,35 +128,26 @@
                         <article
                             v-for="item in feedbackStore.list"
                             :key="item.id"
-                            class="rounded-2xl border-[2px] border-dark bg-white p-4 shadow-[3px_3px_0px_#111111]"
+                            class="rounded-4xl corner-squircle bg-white p-4 shadow-xl shadow-base-color"
                         >
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <span
-                                        class="rounded-full border-[1.5px] border-dark bg-accent-yellow px-3 py-1 text-[10px] font-black uppercase text-dark"
-                                    >
-                                        {{ item.type }}
-                                    </span>
-
-                                    <p class="mt-3 text-xs font-bold text-secondary">
-                                        {{
-                                            useDateFormat(item.created_at, "dddd, DD MMMM YYYY", {
-                                                locales: "ID",
-                                            })
-                                        }}
-                                    </p>
-                                </div>
-
-                                <div
-                                    class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-blue text-white"
+                            <div class="flex items-center justify-between gap-3 mb-4">
+                                <span
+                                    class="bg-dark/10 rounded-sm px-3 py-1 text-[10px] font-black uppercase text-dark"
                                 >
-                                    <UIcon name="solar:chat-round-line-linear" class="text-xl" />
-                                </div>
+                                    {{ item.type }}
+                                </span>
+                                <p class="mt-1 text-xs">
+                                    {{
+                                        useDateFormat(item.created_at, "dddd, DD MMMM YYYY", {
+                                            locales: "ID",
+                                        })
+                                    }}
+                                </p>
                             </div>
 
-                            <p class="mt-4 text-sm font-medium leading-6 text-dark">
+                            <q class="mt-4 text-md text-dark">
                                 {{ item.description }}
-                            </p>
+                            </q>
                         </article>
                     </div>
                 </section>

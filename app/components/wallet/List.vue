@@ -58,7 +58,7 @@
 
                 <!-- Floating Button -->
                 <UButton
-                    class="fixed bottom-24 right-6 z-50 p-4 rounded-4xl corner-squircle shadow-xl bg-accent-green text-dark hover:scale-105 transition-transform"
+                    class="fixed bottom-6 right-6 z-50 p-4 rounded-4xl corner-squircle shadow-xl bg-accent-green text-dark hover:scale-105 transition-transform"
                     icon="solar:add-square-linear"
                     aria-label="Tambah kantong"
                     @click="openForm = true"

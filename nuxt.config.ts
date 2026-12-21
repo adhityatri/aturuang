@@ -1,5 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
+  mdc: { highlight: false },
   app: {
     head: {
       htmlAttrs: { lang: "id" },
@@ -50,8 +51,7 @@ export default defineNuxtConfig({
     "@vueuse/nuxt",
     "@pinia/nuxt",
     "@vite-pwa/nuxt",
-    "@nuxtjs/mdc",
-    "@vueuse/nuxt",
+    // "@nuxtjs/mdc",
   ],
 
   runtimeConfig: {
@@ -59,8 +59,6 @@ export default defineNuxtConfig({
   },
 
   experimental: { watcher: "parcel", payloadExtraction: true, inlineRouteRules: true },
-
-  plugins: [{ src: "~/plugins/apexcharts.client.ts", mode: "client" }],
 
   ui: { colorMode: false },
 
@@ -91,11 +89,11 @@ export default defineNuxtConfig({
 
   vite: {
     cacheDir: ".vite-cache",
-    optimizeDeps: { include: ["vue3-apexcharts", "valibot"] },
+    optimizeDeps: { include: ["valibot"] },
     build: {
       sourcemap: false,
       chunkSizeWarningLimit: 1200,
-      cssMinify: "lightningcss",
+      // cssMinify: "lightningcss",
       minify: "terser",
       terserOptions: {
         compress: {
@@ -122,9 +120,6 @@ export default defineNuxtConfig({
             }
             if (id.includes("node_modules/@supabase")) {
               return "supabase";
-            }
-            if (id.includes("node_modules/apexcharts")) {
-              return "charts";
             }
           },
         },
@@ -156,6 +151,10 @@ export default defineNuxtConfig({
     },
     workbox: {
       globPatterns: ["**/*.{js,css,html,json,png,svg,ico,woff2}"],
+      // Jangan precache gambar berat (mis. home-assets.png 3MB, foto profil).
+      // Gambar tetap di-cache saat dipakai lewat runtimeCaching di bawah.
+      globIgnores: ["**/images/**"],
+      maximumFileSizeToCacheInBytes: 1024 * 1024,
       navigateFallback: null,
       runtimeCaching: [
         {
@@ -233,5 +232,4 @@ export default defineNuxtConfig({
   features: {
     devLogs: false, //nonaktifkan log dari server ke client
   },
-  googleFonts: { families: { "Mona Sans": ["300", "400", "500", "600", "700", "800", "900"] } },
 });

@@ -29,7 +29,7 @@
                                 type="image/jxl"
                             />
                             <img
-                                :src="homeStore.url ?? basePicture + '.png'"
+                                :src="homeStore.url ?? basePicture + '.jpg'"
                                 alt="base-home"
                                 class="aspect-square w-full object-cover"
                             />

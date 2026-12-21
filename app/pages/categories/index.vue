@@ -47,19 +47,19 @@ watch(categoryType, () => {
         <!-- Banner -->
         <div class="px-6 my-4">
             <div
-                class="rounded-4xl corner-squircle bg-dark px-6 py-10 shadow-xl shadow-base-color flex items-center justify-between relative overflow-hidden"
+                class="rounded-4xl corner-squircle bg-dark/10 px-6 py-10 shadow-xl shadow-base-color flex items-center justify-between relative overflow-hidden"
             >
                 <div class="relative z-10">
-                    <h2 class="text-xl font-bold text-white uppercase line-clamp-1">
+                    <h2 class="text-xl font-bold text-dark uppercase line-clamp-1">
                         Pusat Kategori
                     </h2>
-                    <p class="text-sm text-white/60 font-medium">
+                    <p class="text-sm text-dark/60 font-medium">
                         Atur kategori sesuai gaya hidup keluarga Anda.
                     </p>
                 </div>
                 <UIcon
                     name="solar:tag-bold-duotone"
-                    class="absolute -right-4 -bottom-4 text-8xl text-white/10 rotate-12"
+                    class="absolute -right-4 -bottom-4 text-8xl text-accent-green/40 rotate-12"
                 />
             </div>
         </div>
@@ -109,7 +109,7 @@ watch(categoryType, () => {
         <category-create v-model:open="openCreate" aria-label="Tambah Kategori" />
 
         <UButton
-            class="fixed bottom-24 right-6 z-50 p-4 rounded-full shadow-xl bg-accent-green text-dark hover:scale-105 active:bg-accent-green/70 active:translate-y-0.5 active:translate-x-0.5 active:shadow-none transition-all"
+            class="fixed bottom-6 right-6 z-50 p-4 rounded-4xl corner-squircle shadow-xl bg-accent-green text-dark hover:scale-105 active:bg-accent-green/70 active:translate-y-0.5 active:translate-x-0.5 active:shadow-none transition-all"
             icon="solar:add-square-bold"
             aria-label="Tambah Kategori"
             @click="openCreate = true"
