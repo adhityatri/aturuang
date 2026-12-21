@@ -1,5 +1,5 @@
 <template>
-    <UApp class="p-0">
+    <UApp class="p-0 page-container">
         <NuxtRouteAnnouncer />
         <NuxtLayout>
             <NuxtPwaManifest />

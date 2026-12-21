@@ -1,7 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  mdc: { highlight: false },
   app: {
+    pageTransition: { name: "slide-right", mode: "default" },
     head: {
       htmlAttrs: { lang: "id" },
       meta: [
@@ -146,7 +146,12 @@ export default defineNuxtConfig({
         { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
       ],
       screenshots: [
-        { src: "/screenshot-mobile.png", sizes: "750x1334", type: "image/png", form_factor: "narrow" }
+        {
+          src: "/screenshot-mobile.png",
+          sizes: "750x1334",
+          type: "image/png",
+          form_factor: "narrow",
+        },
       ],
     },
     workbox: {
