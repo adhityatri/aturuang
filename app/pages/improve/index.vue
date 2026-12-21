@@ -132,7 +132,7 @@
                         >
                             <div class="flex items-center justify-between gap-3 mb-4">
                                 <span
-                                    class="bg-dark/10 rounded-sm px-3 py-1 text-[10px] font-black uppercase text-dark"
+                                    class="bg-dark/10 rounded-sm px-3 py-1 text-xs font-black capitalize text-dark"
                                 >
                                     {{ item.type }}
                                 </span>
