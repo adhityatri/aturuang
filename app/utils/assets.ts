@@ -1,4 +1,7 @@
-import type { AssetType, PaymentType, iAsset, iAssetCreate } from "~/types/assets";
+import type { AssetType, PaymentType, iAsset } from "~/types/assets";
+
+export { buildAssetPayload, isValidAssetInput } from "../domain/rules/asset.ts";
+export type { AssetFormInput } from "../domain/rules/asset.ts";
 
 export const assetTypeLabel: Record<AssetType, string> = {
   rumah: "Rumah",
@@ -18,30 +21,6 @@ export const paymentTypeLabel: Record<PaymentType, string> = {
   cash: "Cash",
   kredit: "Kredit",
 };
-
-export interface AssetFormInput {
-  name: string;
-  type: AssetType;
-  paymentType: PaymentType;
-  stnkDate: string;
-  installmentDate: number | null;
-}
-
-const isValidInstallmentDay = (value: number | null) =>
-  Number(value) >= 1 && Number(value) <= 31;
-
-export const isValidAssetInput = (input: AssetFormInput): boolean =>
-  input.name.trim().length >= 2 &&
-  (input.paymentType !== "kredit" || isValidInstallmentDay(input.installmentDate));
-
-export const buildAssetPayload = (input: AssetFormInput): iAssetCreate => ({
-  name: input.name.trim(),
-  type: input.type,
-  payment_type: input.paymentType,
-  stnk_renewal_date: input.type === "kendaraan" ? input.stnkDate || null : null,
-  credit_installment_date:
-    input.paymentType === "kredit" ? Number(input.installmentDate) : null,
-});
 
 export const filterAssets = (
   assets: iAsset[],

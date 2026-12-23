@@ -1,24 +1,24 @@
-import type { iAsset, iAssetCreate } from "~/types/assets";
+import type { Asset, CreateAssetInput, UpdateAssetInput } from "~/domain/entities/asset";
 
 export const useAssets = defineStore("assets-store", () => {
-  const supabase = useSupabaseClient();
-  const user = useSupabaseUser();
+  const {
+    user,
+    listAssets,
+    addAsset: addAssetUseCase,
+    updateAsset: updateAssetUseCase,
+    removeAsset: removeAssetUseCase,
+  } = useAssetUseCases();
 
-  const assets = ref<iAsset[]>([]);
+  const assets = ref<Asset[]>([]);
   const loading = ref(false);
 
   const getAssets = async () => {
-    if (!user.value?.id) return;
+    const userId = user.value?.id;
+    if (!userId) return;
+
     loading.value = true;
     try {
-      const { data, error } = await supabase
-        .from("assets")
-        .select("*")
-        .eq("user_id", user.value.id)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      assets.value = (data ?? []) as iAsset[];
+      assets.value = await listAssets.execute({ userId });
     } catch (err) {
       console.error("Error fetching assets:", err);
       throw err;
@@ -27,59 +27,33 @@ export const useAssets = defineStore("assets-store", () => {
     }
   };
 
-  const insertAsset = async (payload: iAssetCreate) => {
-    if (!user.value?.id) return;
+  const insertAsset = async (payload: CreateAssetInput) => {
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const { data, error } = await supabase
-      .from("assets")
-      .insert({
-        user_id: user.value.id,
-        name: payload.name.trim(),
-        type: payload.type,
-        payment_type: payload.payment_type,
-        stnk_renewal_date: payload.stnk_renewal_date || null,
-        credit_installment_date: payload.credit_installment_date || null,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-    assets.value = [data as iAsset, ...assets.value];
-    return data as iAsset;
+    const data = await addAssetUseCase.execute({ userId, asset: payload });
+    assets.value = [data, ...assets.value];
+    return data;
   };
 
-  const updateAsset = async (id: string, payload: Partial<iAssetCreate>) => {
-    if (!user.value?.id) return;
+  const updateAsset = async (id: string, payload: UpdateAssetInput) => {
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const { data, error } = await supabase
-      .from("assets")
-      .update({
-        ...(payload.name ? { name: payload.name.trim() } : {}),
-        ...(payload.type ? { type: payload.type } : {}),
-        ...(payload.payment_type ? { payment_type: payload.payment_type } : {}),
-        stnk_renewal_date: payload.stnk_renewal_date || null,
-        credit_installment_date: payload.credit_installment_date || null,
-      })
-      .eq("id", id)
-      .eq("user_id", user.value.id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    assets.value = assets.value.map((item) => (item.id === id ? (data as iAsset) : item));
-    return data as iAsset;
+    const data = await updateAssetUseCase.execute({
+      userId,
+      id,
+      changes: payload,
+    });
+    assets.value = assets.value.map((item) => (item.id === id ? data : item));
+    return data;
   };
 
   const removeAsset = async (id: string) => {
-    if (!user.value?.id) return;
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const { error } = await supabase
-      .from("assets")
-      .delete()
-      .eq("id", id)
-      .eq("user_id", user.value.id);
-
-    if (error) throw error;
+    await removeAssetUseCase.execute({ userId, id });
     assets.value = assets.value.filter((item) => item.id !== id);
   };
 
