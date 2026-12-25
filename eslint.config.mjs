@@ -103,9 +103,8 @@ export default withNuxt(
           ],
         },
       ],
-      // TODO(Fase 4): naikkan menjadi 'error' setelah semua store dimigrasi.
       'no-restricted-globals': [
-        'warn',
+        'error',
         {
           name: 'useSupabaseClient',
           message: 'Store harus memanggil use case lewat composition root (composable).',

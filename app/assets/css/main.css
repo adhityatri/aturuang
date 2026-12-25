@@ -132,14 +132,14 @@ body {
     will-change: transform;
     backface-visibility: hidden;
 }
-slide-right-leave-active,
+.slide-right-leave-active,
 .slide-left-leave-active {
     position: absolute;
     inset: 0;
     z-index: 1;
     pointer-events: none;
 }
-slide-right-enter-active,
+.slide-right-enter-active,
 .slide-left-enter-active {
     position: relative;
     z-index: 2;
@@ -174,7 +174,8 @@ slide-right-enter-active,
 .slide-left-leave-to {
     transform: translate3d(calc(-100% + 2px), 0, 0);
 }
-(prefers-reduced-motion: reduce) {
+
+@media (prefers-reduced-motion: reduce) {
     .slide-right-enter-active,
     .slide-right-leave-active,
     .slide-left-enter-active,

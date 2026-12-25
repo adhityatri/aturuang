@@ -1,3 +1,5 @@
+export type TodoType = "todo" | "plan";
+
 export interface Todo {
   id: string;
   user_id: string;

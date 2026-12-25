@@ -89,10 +89,25 @@ const transactionsSource = computed(() => {
 });
 
 const handleSubmitBudget = async (payload: { amount: number }) => {
-    const response = await budgetStore.update(payload);
-    if (response?.error) return;
+    try {
+        const response = await budgetStore.update(payload);
+        if (response?.error) return;
 
-    budgetStore.isBudgetOpen = false;
+        useToast().add({
+            title: "Success",
+            description: "Budget berhasil diupdate",
+            color: "success",
+        });
+        budgetStore.isBudgetOpen = false;
+    } catch (error) {
+        useToast().add({
+            title: "Error",
+            description:
+                "Gagal mengupdate budget : " +
+                ((error as { message?: string } | null)?.message ?? ""),
+            color: "error",
+        });
+    }
 };
 
 onMounted(() => {

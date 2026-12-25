@@ -1,4 +1,4 @@
-import type { iTodo } from "~/types/todo";
+import type { Todo } from "~/domain/entities/todo";
 
 export const useTodos = defineStore("todos-store", () => {
   const {
@@ -9,7 +9,7 @@ export const useTodos = defineStore("todos-store", () => {
     removeTodo: removeTodoUseCase,
   } = useTodoUseCases();
 
-  const todos = ref<iTodo[]>([]);
+  const todos = ref<Todo[]>([]);
   const loading = ref(false);
 
   const getTodosByUserId = async () => {

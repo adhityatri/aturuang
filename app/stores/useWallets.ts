@@ -1,13 +1,29 @@
-import type { iWallets, iWalletMember, WalletMemberRole } from "~/types/wallets";
+import type {
+  CreateWalletInput,
+  Wallet,
+  WalletMember,
+  WalletMemberRole,
+} from "~/domain/entities/wallet";
+import type { RealtimeSubscription } from "~/domain/ports/wallet-realtime";
 
 const useWallets = defineStore("wallets-store", () => {
-  const client = useSupabaseClient();
-  const wallets = ref<iWallets[]>([]);
-  const user = useSupabaseUser();
+  const {
+    user,
+    listWallets,
+    getWallet,
+    createWallet,
+    updateWallet: updateWalletUseCase,
+    walletRealtime,
+    listWalletMembers,
+    addWalletMember,
+    updateWalletMemberRole,
+    removeWalletMember,
+  } = useWalletUseCases();
 
+  const wallets = ref<Wallet[]>([]);
   const isFetching = ref<boolean>(false);
 
-  let realtimeChannel: Subscription | null = null;
+  let realtimeChannel: RealtimeSubscription | null = null;
 
   const lastFetched = ref<number>(0);
   const CACHE_TTL = 45 * 1000; // 45 seconds
@@ -24,26 +40,7 @@ const useWallets = defineStore("wallets-store", () => {
 
     isFetching.value = true;
     try {
-      const { data: memberRows, error: memberError } = await client
-        .from("wallet_member")
-        .select("wallet_id")
-        .eq("user_id", user.value.id);
-      if (memberError) throw memberError;
-
-      const memberIds = [...new Set((memberRows || []).map((r: any) => r.wallet_id))];
-      let query = client.from("wallets").select("*");
-      query =
-        memberIds.length > 0
-          ? query.or(`created_by.eq.${user.value.id},id.in.(${memberIds.join(",")})`)
-          : query.eq("created_by", user.value.id);
-
-      const { data, error } = await query
-        .order("amount", { ascending: false })
-        .order("created_at", { ascending: true });
-
-      if (error) throw error;
-
-      wallets.value = data || [];
+      wallets.value = await listWallets.execute({ userId: user.value.id });
       lastFetched.value = Date.now();
       return wallets.value || [];
     } catch (err) {
@@ -57,22 +54,13 @@ const useWallets = defineStore("wallets-store", () => {
   const setupRealtime = () => {
     if (!user.value?.id || realtimeChannel) return;
 
-    realtimeChannel = client
-      .channel("wallet-changes")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "wallets",
-          filter: `created_by=eq.${user.value.id}`,
-        },
-        () => {
-          lastFetched.value = 0;
-          getWallets(true).catch(() => {});
-        },
-      )
-      .subscribe();
+    realtimeChannel = walletRealtime.subscribe({
+      userId: user.value.id,
+      onChange: () => {
+        lastFetched.value = 0;
+        getWallets(true).catch(() => {});
+      },
+    });
 
     return realtimeChannel;
   };
@@ -80,61 +68,38 @@ const useWallets = defineStore("wallets-store", () => {
   // cleanup realtime
   const teardownRealtime = () => {
     if (realtimeChannel) {
-      client.removeChannel(realtimeChannel);
+      walletRealtime.unsubscribe(realtimeChannel);
       realtimeChannel = null;
     }
   };
 
-  const detailWallet = ref<iWallets>();
+  const detailWallet = ref<Wallet>();
   const getWalletById = async (id: string) => {
     try {
-      const { data, error } = await client.from("wallets").select("*").eq("id", id).single();
-      if (error) throw error;
-
-      return (detailWallet.value = data || []);
+      const data = await getWallet.execute({ id });
+      return (detailWallet.value = data || ([] as unknown as Wallet));
     } catch (error) {
       return error;
     }
   };
 
-  const updateWallet = async ({
-    id,
-    name,
-    amount,
-  }: {
-    id: string;
-    name: string;
-    amount: number;
-  }) => {
+  const updateWallet = async (input: { id: string; name: string; amount: number }) => {
     try {
-      const { data, error } = await client
-        .from("wallets")
-        .update({ name, amount })
-        .eq("id", id)
-        .select();
-
-      if (error) throw error;
-
+      const data = await updateWalletUseCase.execute(input);
       detailWallet.value = data ? data[0] : undefined;
-      return { data, error };
+      return { data, error: null };
     } catch (err) {
       return err;
     }
   };
 
-  const insert = async ({ name, amount }: { name: string; amount: number }) => {
+  const insert = async ({ name, amount }: CreateWalletInput) => {
     try {
-      const { data, error } = await client
-        .from("wallets")
-        .insert({ name: name, amount: amount })
-        .select();
-
-      if (error) throw error;
+      const data = await createWallet.execute({ name, amount });
 
       lastFetched.value = 0;
       await getWallets(true);
-      // wallets.value = data || [];
-      return { data, error };
+      return { data, error: null };
     } catch (err) {
       return err;
     }
@@ -143,19 +108,15 @@ const useWallets = defineStore("wallets-store", () => {
   const isEditOpen = shallowRef<boolean>(false);
   const isMemberOpen = shallowRef<boolean>(false);
 
-  const members = ref<iWalletMember[]>([]);
+  const members = ref<WalletMember[]>([]);
   const isMemberLoading = ref<boolean>(false);
 
   const getMembers = async (walletId: string) => {
     isMemberLoading.value = true;
     try {
-      const { data, error } = await client.rpc("get_wallet_members", {
-        p_wallet_id: walletId,
-      });
-      if (error) throw error;
-      members.value = (data as iWalletMember[]) || [];
+      members.value = await listWalletMembers.execute({ walletId });
       return { data: members.value, error: null };
-    } catch (error: any) {
+    } catch (error) {
       return { data: null, error };
     } finally {
       isMemberLoading.value = false;
@@ -164,53 +125,30 @@ const useWallets = defineStore("wallets-store", () => {
 
   const addMember = async (walletId: string, email: string, role: WalletMemberRole) => {
     try {
-      const { data: found, error: findError } = await client.rpc("find_user_by_email", {
-        p_email: email.trim().toLowerCase(),
-      });
-      if (findError) throw findError;
-
-      const user = Array.isArray(found) ? found[0] : found;
-      if (!user?.id) {
-        return { data: null, error: { message: "Email tidak ditemukan" } };
-      }
-
-      const { data, error } = await client
-        .from("wallet_member")
-        .insert({ wallet_id: walletId, user_id: user.id, role })
-        .select()
-        .single();
-
-      if (error) throw error;
+      const data = await addWalletMember.execute({ walletId, email, role });
       await getMembers(walletId);
       return { data, error: null };
-    } catch (error: any) {
+    } catch (error) {
       return { data: null, error };
     }
   };
 
   const updateMemberRole = async (memberId: string, walletId: string, role: WalletMemberRole) => {
     try {
-      const { data, error } = await client
-        .from("wallet_member")
-        .update({ role })
-        .eq("id", memberId)
-        .select()
-        .single();
-      if (error) throw error;
+      const data = await updateWalletMemberRole.execute({ memberId, role });
       await getMembers(walletId);
       return { data, error: null };
-    } catch (error: any) {
+    } catch (error) {
       return { data: null, error };
     }
   };
 
   const removeMember = async (memberId: string, walletId: string) => {
     try {
-      const { error } = await client.from("wallet_member").delete().eq("id", memberId);
-      if (error) throw error;
+      await removeWalletMember.execute({ memberId });
       await getMembers(walletId);
       return { error: null };
-    } catch (error: any) {
+    } catch (error) {
       return { error };
     }
   };

@@ -1,10 +1,7 @@
-export interface iTodo {
-  id: string;
-  user_id: string;
-  text: string;
-  done: boolean;
-  created_at: string;
-  is_monthly: boolean;
-}
+// Kompatibilitas sementara: nama tipe lama dipertahankan untuk UI yang sudah ada.
+// Sumber kanonik ada di domain/entities.
+import type { Todo } from "../domain/entities/todo.ts";
 
-export type todoType = "todo" | "plan";
+export type { TodoType as todoType } from "../domain/entities/todo.ts";
+
+export type iTodo = Todo;

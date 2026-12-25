@@ -1,17 +1,8 @@
-export interface iWallets {
-  id: string;
-  name: string;
-  amount: number;
-  created_at: string;
-}
+// Kompatibilitas sementara: nama tipe lama dipertahankan untuk UI yang sudah ada.
+// Sumber kanonik ada di domain/entities.
+import type { Wallet, WalletMember } from "../domain/entities/wallet.ts";
 
-export type WalletMemberRole = "editor" | "viewer";
+export type { WalletMemberRole } from "../domain/entities/wallet.ts";
 
-export interface iWalletMember {
-  id: string;
-  wallet_id: string;
-  user_id: string;
-  email: string;
-  role: WalletMemberRole;
-  created_at: string;
-}
+export type iWallets = Wallet;
+export type iWalletMember = WalletMember;

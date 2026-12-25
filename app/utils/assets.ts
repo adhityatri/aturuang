@@ -1,4 +1,4 @@
-import type { AssetType, PaymentType, iAsset } from "~/types/assets";
+import type { Asset, AssetType, PaymentType } from "../domain/entities/asset.ts";
 
 export { buildAssetPayload, isValidAssetInput } from "../domain/rules/asset.ts";
 export type { AssetFormInput } from "../domain/rules/asset.ts";
@@ -23,9 +23,9 @@ export const paymentTypeLabel: Record<PaymentType, string> = {
 };
 
 export const filterAssets = (
-  assets: iAsset[],
+  assets: Asset[],
   opts: { type: AssetType | "all"; search: string },
-): iAsset[] => {
+): Asset[] => {
   const search = opts.search.trim().toLowerCase();
   return assets.filter((asset) => {
     const matchType = opts.type === "all" || asset.type === opts.type;

@@ -1,13 +1,6 @@
-export type iBudget = {
-  id: string;
-  user_id: string;
-  amount: number;
-  created_at: string;
-  monthly_start: string;
-};
+// Kompatibilitas sementara: nama tipe lama dipertahankan untuk UI yang sudah ada.
+// Sumber kanonik ada di domain/entities.
+import type { Budget, CreateBudgetInput } from "../domain/entities/budget.ts";
 
-export type iBudgetCreate = {
-  amount: number;
-  user_id: string;
-  monthly_start: string;
-};
+export type iBudget = Budget;
+export type iBudgetCreate = CreateBudgetInput;
