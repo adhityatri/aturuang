@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// import type { todoType } from "~/types/todo";
-
 interface Props {
     isAdding: boolean;
 }
@@ -15,8 +13,6 @@ const emit = defineEmits<{
 
 const title = ref("");
 const description = ref("");
-// const types = ref<Array<todoType>>(["todo", "plan"]);
-// const typeOptions = todoType;
 
 const handleClose = () => {
     open.value = false;
@@ -54,18 +50,6 @@ const submit = () => {
                 <UFormField label="Deskripsi">
                     <UTextarea v-model="description" class="w-full" placeholder="Tulis Deskripsi" />
                 </UFormField>
-                <!-- <UFormField label="Jenis Catatan">
-                    <URadioGroup
-                        orientation="horizontal"
-                        variant="card"
-                        indicator="hidden"
-                        :items="types"
-                        :ui="{
-                            label: 'capitalize',
-                            item: 'corner-squircle rounded-4xl px-4 py-2 has-data-[state=checked]:border-accent-green has-data-[state=checked]:bg-accent-green/10',
-                        }"
-                    />
-                </UFormField> -->
 
                 <div class="flex gap-4 mt-4 justify-between">
                     <UButton

@@ -1,199 +1,233 @@
-import type { iWishlist, iWishlistContribution, iWishlistMember } from "~/types/wishlist";
+import type {
+  CreateWishlistInput,
+  UpdateWishlistInput,
+  Wishlist,
+  WishlistContribution,
+  WishlistMember,
+} from "~/domain/entities/wishlist";
+import { AppError } from "~/domain/errors";
 
-const useWishlist = defineStore("wishlist-store", () => {
-    const client = useSupabaseClient();
-    const user = useSupabaseUser();
+type WishlistStoreError = {
+  message: string;
+  code?: string;
+};
 
-    const wishlists = ref<iWishlist[]>([]);
-    const detailWishlist = ref<iWishlist | null>(null);
-    const contributions = ref<iWishlistContribution[]>([]);
-    const wishlistMembers = ref<iWishlistMember[]>([]);
+const toWishlistError = (err: unknown) => err as WishlistStoreError;
 
-    const getWishlistMembers = async (wishlistId: string) => {
-        try {
-            const { data, error } = await client.rpc("get_wishlist_members", { p_wishlist_id: wishlistId });
-            if (error) throw error;
-            wishlistMembers.value = (data as iWishlistMember[]) || [];
-            return wishlistMembers.value;
-        } catch (err) {
-            console.error("Error fetching members:", err);
-            return [];
-        }
-    };
+export const useWishlist = defineStore("wishlist-store", () => {
+  const {
+    user,
+    listWishlists,
+    getWishlist,
+    addWishlist: addWishlistUseCase,
+    updateWishlist: updateWishlistUseCase,
+    listContributions,
+    addContribution: addContributionUseCase,
+    updateContribution: updateContributionUseCase,
+    deleteContribution: deleteContributionUseCase,
+    listWishlistMembers,
+    addWishlistMember: addWishlistMemberUseCase,
+    removeWishlistMember: removeWishlistMemberUseCase,
+  } = useWishlistUseCases();
 
+  const wishlists = ref<Wishlist[]>([]);
+  const detailWishlist = ref<Wishlist | null>(null);
+  const contributions = ref<WishlistContribution[]>([]);
+  const wishlistMembers = ref<WishlistMember[]>([]);
 
+  const getWishlistMembers = async (wishlistId: string) => {
+    try {
+      wishlistMembers.value = await listWishlistMembers.execute({ wishlistId });
+      return wishlistMembers.value;
+    } catch (err) {
+      console.error("Error fetching members:", err);
+      return [];
+    }
+  };
 
-    const addWishlistMember = async (wishlistId: string, email: string) => {
-        try {
-            const { data: found, error: findError } = await client.rpc("find_user_by_email", { p_email: email.trim().toLowerCase() });
-            if (findError) throw findError;
-            
-            const user = Array.isArray(found) ? found[0] : found;
-            if (!user?.id) return { error: { message: "Email tidak ditemukan" } };
+  const addWishlistMember = async (wishlistId: string, email: string) => {
+    try {
+      await addWishlistMemberUseCase.execute({ wishlistId, email });
+      await getWishlistMembers(wishlistId);
+      return { error: null };
+    } catch (err) {
+      if (err instanceof AppError) {
+        return { error: { message: err.message } };
+      }
+      return { error: toWishlistError(err) };
+    }
+  };
 
-            const { error } = await client.from("wishlist_member").insert({ wishlist_id: wishlistId, user_id: user.id });
-            if (error) throw error;
+  const removeWishlistMember = async (memberId: string, wishlistId: string) => {
+    try {
+      await removeWishlistMemberUseCase.execute({ memberId });
+      await getWishlistMembers(wishlistId);
+      return { error: null };
+    } catch (err) {
+      return { error: toWishlistError(err) };
+    }
+  };
 
-            await getWishlistMembers(wishlistId);
-            return { error: null };
-        } catch (err: any) {
-            return { error: err };
-        }
-    };
+  const getWishlists = async () => {
+    const userId = user.value?.id;
+    if (!userId) return [];
 
-    const removeWishlistMember = async (memberId: string, wishlistId: string) => {
-        try {
-            const { error } = await client.from("wishlist_member").delete().eq("id", memberId);
-            if (error) throw error;
-            await getWishlistMembers(wishlistId);
-            return { error: null };
-        } catch (err: any) {
-            return { error: err };
-        }
-    };
+    try {
+      wishlists.value = await listWishlists.execute({ userId });
+      return wishlists.value;
+    } catch (err) {
+      console.error("Error Fetching Wishlists : ", err);
+      return [];
+    }
+  };
 
-    const getWishlists = async () => {
-        if (!user.value?.id) return [];
-        try {
-            const { data, error } = await client.from("wishlist").select("*").order("created_at", { ascending: false });
-            if (error) throw error;
-            wishlists.value = (data as iWishlist[]) || [];
-            return wishlists.value;
-        } catch (err) {
-            console.error("Error Fetching Wishlists : ", err);
-            return [];
-        }
-    };
+  const addWishlist = async ({
+    name,
+    target_amount,
+    wallet_id,
+    notes,
+  }: CreateWishlistInput) => {
+    const userId = user.value?.id;
+    if (!userId) return { error: { message: "User not found" } };
 
-    const addWishlist = async ({ name, target_amount, wallet_id, notes }: { name: string; target_amount: number; wallet_id?: string; notes?: string }) => {
-        if (!user.value?.id) return { error: { message: "User not found" } };
-        try {
-            const { data, error } = await client.from("wishlist").insert({
-                user_id: user.value.id,
-                wallet_id: wallet_id || null,
-                name,
-                target_amount,
-                current_amount: 0,
-                notes: notes || null,
-            }).select().single();
-            if (error) throw error;
-            await getWishlists();
-            return { data, error: null };
-        } catch (err: any) {
-            return { data: null, error: err };
-        }
-    };
+    try {
+      const data = await addWishlistUseCase.execute({
+        userId,
+        wishlist: { name, target_amount, wallet_id, notes },
+      });
+      await getWishlists();
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: toWishlistError(err) };
+    }
+  };
 
-    const getWishlistById = async (id: string) => {
-        try {
-            const { data, error } = await client.from("wishlist").select("*").eq("id", id).single();
-            if (error) throw error;
-            detailWishlist.value = data as iWishlist;
-            return detailWishlist.value;
-        } catch (err) {
-            return null;
-        }
-    };
+  const getWishlistById = async (id: string) => {
+    try {
+      detailWishlist.value = await getWishlist.execute({ id });
+      return detailWishlist.value;
+    } catch {
+      return null;
+    }
+  };
 
-    const getContributions = async (wishlistId: string) => {
-        try {
-            const { data, error } = await client.rpc("get_wishlist_contributions_with_user", { p_wishlist_id: wishlistId });
-            if (error) throw error;
-            contributions.value = (data as any[]) || [];
-            return contributions.value;
-        } catch (err) {
-            console.error("Error fetching contributions:", err);
-            return [];
-        }
-    };
+  const getContributions = async (wishlistId: string) => {
+    try {
+      contributions.value = await listContributions.execute({ wishlistId });
+      return contributions.value;
+    } catch (err) {
+      console.error("Error fetching contributions:", err);
+      return [];
+    }
+  };
 
-    const updateWishlist = async (
-        id: string,
-        payload: Partial<{ name: string; target_amount: number; wallet_id: string | null; notes: string | null }>,
-    ) => {
-        try {
-            const { data, error } = await client
-                .from("wishlist")
-                .update(payload)
-                .eq("id", id)
-                .select()
-                .single();
-            if (error) throw error;
-            detailWishlist.value = data as iWishlist;
-            await getWishlists();
-            return { data, error: null };
-        } catch (err: any) {
-            return { data: null, error: err };
-        }
-    };
+  const updateWishlist = async (
+    id: string,
+    payload: UpdateWishlistInput,
+  ) => {
+    try {
+      const data = await updateWishlistUseCase.execute({
+        id,
+        changes: payload,
+      });
+      detailWishlist.value = data;
+      await getWishlists();
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: toWishlistError(err) };
+    }
+  };
 
-    const addContribution = async (wishlistId: string, amount: number, note?: string) => {
-        if (!user.value?.id) return { error: { message: "User not found" } };
-        try {
-            const { error: insErr } = await client.from("wishlist_contributions").insert({
-                wishlist_id: wishlistId,
-                user_id: user.value.id,
-                amount,
-                note: note || null,
-            });
-            if (insErr) throw insErr;
+  const addContribution = async (
+    wishlistId: string,
+    amount: number,
+    note?: string,
+  ) => {
+    const userId = user.value?.id;
+    if (!userId) return { error: { message: "User not found" } };
 
-            await Promise.all([getWishlistById(wishlistId), getContributions(wishlistId), getWishlists()]);
-            return { error: null };
-        } catch (err: any) {
-            return { error: err };
-        }
-    };
+    try {
+      await addContributionUseCase.execute({
+        wishlistId,
+        userId,
+        amount,
+        note,
+      });
 
-    const deleteContribution = async (contributionId: string, wishlistId: string, amount: number) => {
-        if (!user.value?.id) return { error: { message: "User not found" } };
-        try {
-            const { error: delErr } = await client
-                .from("wishlist_contributions")
-                .delete()
-                .eq("id", contributionId);
-            if (delErr) throw delErr;
+      await Promise.all([
+        getWishlistById(wishlistId),
+        getContributions(wishlistId),
+        getWishlists(),
+      ]);
+      return { error: null };
+    } catch (err) {
+      return { error: toWishlistError(err) };
+    }
+  };
 
-            await Promise.all([getWishlistById(wishlistId), getContributions(wishlistId), getWishlists()]);
-            return { error: null };
-        } catch (err: any) {
-            return { error: err };
-        }
-    };
+  const deleteContribution = async (
+    contributionId: string,
+    wishlistId: string,
+    amount: number,
+  ) => {
+    void amount;
+    const userId = user.value?.id;
+    if (!userId) return { error: { message: "User not found" } };
 
-    const updateContribution = async (contributionId: string, wishlistId: string, newAmount: number) => {
-        if (!user.value?.id) return { error: { message: "User not found" } };
-        try {
-            const { error: updErr } = await client
-                .from("wishlist_contributions")
-                .update({ amount: newAmount })
-                .eq("id", contributionId);
-            if (updErr) throw updErr;
+    try {
+      await deleteContributionUseCase.execute({ contributionId });
 
-            await Promise.all([getWishlistById(wishlistId), getContributions(wishlistId), getWishlists()]);
-            return { error: null };
-        } catch (err: any) {
-            return { error: err };
-        }
-    };
+      await Promise.all([
+        getWishlistById(wishlistId),
+        getContributions(wishlistId),
+        getWishlists(),
+      ]);
+      return { error: null };
+    } catch (err) {
+      return { error: toWishlistError(err) };
+    }
+  };
 
-    return {
-        wishlists,
-        detailWishlist,
-        contributions,
-        wishlistMembers,
-        getWishlists,
-        getWishlistById,
-        getContributions,
-        getWishlistMembers,
-        addWishlist,
-        updateWishlist,
-        addContribution,
-        deleteContribution,
-        updateContribution,
-        addWishlistMember,
-        removeWishlistMember,
-    };
+  const updateContribution = async (
+    contributionId: string,
+    wishlistId: string,
+    newAmount: number,
+  ) => {
+    const userId = user.value?.id;
+    if (!userId) return { error: { message: "User not found" } };
+
+    try {
+      await updateContributionUseCase.execute({
+        contributionId,
+        amount: newAmount,
+      });
+
+      await Promise.all([
+        getWishlistById(wishlistId),
+        getContributions(wishlistId),
+        getWishlists(),
+      ]);
+      return { error: null };
+    } catch (err) {
+      return { error: toWishlistError(err) };
+    }
+  };
+
+  return {
+    wishlists,
+    detailWishlist,
+    contributions,
+    wishlistMembers,
+    getWishlists,
+    getWishlistById,
+    getContributions,
+    getWishlistMembers,
+    addWishlist,
+    updateWishlist,
+    addContribution,
+    deleteContribution,
+    updateContribution,
+    addWishlistMember,
+    removeWishlistMember,
+  };
 });
-
-export { useWishlist };

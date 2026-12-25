@@ -1,34 +1,40 @@
 import type {
-  iDebt,
-  iDebtCreate,
-  iDebtPayment,
-  iDebtPaymentCreate,
-  iDebtUpdate,
-} from "~/types/debt";
+  Debt,
+  DebtCreate,
+  DebtPayment,
+  DebtPaymentCreate,
+  DebtUpdate,
+} from "~/domain/entities/debt";
+import {
+  countDebtsByType,
+  filterActiveDebts,
+  sumRemainingByType,
+} from "~/domain/rules/debt";
 
 export const useDebts = defineStore("debts-store", () => {
-  const supabase = useSupabaseClient();
-  const user = useSupabaseUser();
+  const {
+    user,
+    listDebts,
+    listDebtPayments,
+    createDebt,
+    updateDebt: updateDebtUseCase,
+    addDebtPayment,
+    removeDebt: removeDebtUseCase,
+  } = useDebtUseCases();
 
-  const debts = ref<iDebt[]>([]);
+  const debts = ref<Debt[]>([]);
   const loading = ref(false);
 
-  const payments = ref<iDebtPayment[]>([]);
+  const payments = ref<DebtPayment[]>([]);
   const paymentsLoading = ref(false);
 
   const getDebts = async () => {
-    if (!user.value?.id) return;
+    const userId = user.value?.id;
+    if (!userId) return;
 
     loading.value = true;
     try {
-      const { data, error } = await supabase
-        .from("debts")
-        .select("*")
-        .eq("user_id", user.value.id)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      debts.value = (data ?? []) as iDebt[];
+      debts.value = await listDebts.execute({ userId });
     } catch (err) {
       console.error("Error fetching debts:", err);
       throw err;
@@ -37,65 +43,35 @@ export const useDebts = defineStore("debts-store", () => {
     }
   };
 
-  const insertDebt = async (payload: iDebtCreate) => {
-    if (!user.value?.id) return;
+  const insertDebt = async (payload: DebtCreate) => {
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const { data, error } = await supabase
-      .from("debts")
-      .insert({
-        user_id: user.value.id,
-        type: payload.type,
-        counterparty: payload.counterparty.trim(),
-        amount: payload.amount,
-        due_date: payload.due_date || null,
-        note: payload.note?.trim() || null,
-        wallet_id: payload.wallet_id || null,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    debts.value = [data as iDebt, ...debts.value];
-    return data as iDebt;
+    const data = await createDebt.execute({ userId, debt: payload });
+    debts.value = [data, ...debts.value];
+    return data;
   };
 
-  const updateDebt = async (id: string, payload: iDebtUpdate) => {
-    if (!user.value?.id) return;
+  const updateDebt = async (id: string, payload: DebtUpdate) => {
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const { data, error } = await supabase
-      .from("debts")
-      .update({
-        ...payload,
-        counterparty: payload.counterparty?.trim(),
-        note: payload.note?.trim() || null,
-      })
-      .eq("id", id)
-      .eq("user_id", user.value.id)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    debts.value = debts.value.map((debt) => (debt.id === id ? (data as iDebt) : debt));
-    return data as iDebt;
+    const data = await updateDebtUseCase.execute({
+      userId,
+      id,
+      changes: payload,
+    });
+    debts.value = debts.value.map((debt) => (debt.id === id ? data : debt));
+    return data;
   };
 
   const getPayments = async (debtId: string) => {
-    if (!user.value?.id) return;
+    const userId = user.value?.id;
+    if (!userId) return;
 
     paymentsLoading.value = true;
     try {
-      const { data, error } = await supabase
-        .from("debt_payments")
-        .select("*")
-        .eq("debt_id", debtId)
-        .eq("user_id", user.value.id)
-        .order("paid_at", { ascending: false })
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      payments.value = (data ?? []) as iDebtPayment[];
+      payments.value = await listDebtPayments.execute({ userId, debtId });
     } catch (err) {
       console.error("Error fetching debt payments:", err);
       throw err;
@@ -104,82 +80,43 @@ export const useDebts = defineStore("debts-store", () => {
     }
   };
 
-  const refreshDebt = async (debtId: string) => {
-    if (!user.value?.id) return;
+  const addPayment = async (debtId: string, payload: DebtPaymentCreate) => {
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const { data, error } = await supabase
-      .from("debts")
-      .select("*")
-      .eq("id", debtId)
-      .eq("user_id", user.value.id)
-      .single();
+    const result = await addDebtPayment.execute({
+      userId,
+      debtId,
+      payment: payload,
+    });
 
-    if (error) throw error;
-
-    const debt = data as iDebt;
-    debts.value = debts.value.map((item) => (item.id === debt.id ? debt : item));
-    return debt;
-  };
-
-  const addPayment = async (debtId: string, payload: iDebtPaymentCreate) => {
-    if (!user.value?.id) return;
-
-    const { data, error } = await supabase
-      .from("debt_payments")
-      .insert({
-        debt_id: debtId,
-        user_id: user.value.id,
-        amount: payload.amount,
-        ...(payload.paid_at ? { paid_at: payload.paid_at } : {}),
-        note: payload.note?.trim() || null,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    const payment = data as iDebtPayment;
-    payments.value = [payment, ...payments.value];
-
-    // paid_amount & status diperbarui oleh trigger, jadi ambil ulang datanya
-    const debt = await refreshDebt(debtId);
-    return { payment, debt };
+    payments.value = [result.payment, ...payments.value];
+    debts.value = debts.value.map((item) =>
+      item.id === result.debt.id ? result.debt : item,
+    );
+    return result;
   };
 
   const removeDebt = async (id: string) => {
-    if (!user.value?.id) return;
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const { error } = await supabase
-      .from("debts")
-      .delete()
-      .eq("id", id)
-      .eq("user_id", user.value.id);
-
-    if (error) throw error;
-
+    await removeDebtUseCase.execute({ userId, id });
     debts.value = debts.value.filter((debt) => debt.id !== id);
   };
 
-  const activeDebts = computed(() => debts.value.filter((debt) => debt.status !== "paid"));
+  const activeDebts = computed(() => filterActiveDebts(debts.value));
 
-  const totalDebt = computed(() =>
-    activeDebts.value
-      .filter((debt) => debt.type === "debt")
-      .reduce((total, debt) => total + Number(debt.remaining_amount || 0), 0),
-  );
+  const totalDebt = computed(() => sumRemainingByType(activeDebts.value, "debt"));
 
   const totalReceivable = computed(() =>
-    activeDebts.value
-      .filter((debt) => debt.type === "receivable")
-      .reduce((total, debt) => total + Number(debt.remaining_amount || 0), 0),
+    sumRemainingByType(activeDebts.value, "receivable"),
   );
 
-  const debtCount = computed(
-    () => activeDebts.value.filter((debt) => debt.type === "debt").length,
-  );
+  const debtCount = computed(() => countDebtsByType(activeDebts.value, "debt"));
 
-  const receivableCount = computed(
-    () => activeDebts.value.filter((debt) => debt.type === "receivable").length,
+  const receivableCount = computed(() =>
+    countDebtsByType(activeDebts.value, "receivable"),
   );
 
   return {

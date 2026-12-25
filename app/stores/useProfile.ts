@@ -1,16 +1,17 @@
-export const useProfile = defineStore("profile-store", () => {
-  const user = useSupabaseUser();
-  const client = useSupabaseClient();
+import type { UserProfile } from "~/domain/entities/profile";
 
-  const detail = ref();
+export const useProfile = defineStore("profile-store", () => {
+  const {
+    user,
+    getProfile: getProfileUseCase,
+    updateProfile: updateProfileUseCase,
+  } = useProfileUseCases();
+
+  const detail = ref<UserProfile[]>();
+
   const getProfile = async () => {
     try {
-      const { data, error } = await client
-        .from("users")
-        .select("*")
-        .eq("id", user.value?.id || "");
-      if (error) throw error;
-
+      const data = await getProfileUseCase.execute({ userId: user.value?.id || "" });
       detail.value = data || [];
       return detail.value || [];
     } catch (err) {
@@ -18,33 +19,14 @@ export const useProfile = defineStore("profile-store", () => {
     }
   };
 
-  const updateProfile = async (
-    full_name: string,
-    profile_picture?: string | null
-  ) => {
+  const updateProfile = async (full_name: string, profile_picture?: string | null) => {
     try {
-      const { data, error } = await client.auth.updateUser({
-        data: {
-          full_name: full_name,
-          avatar: profile_picture,
-        },
+      return await updateProfileUseCase.execute({
+        fullName: full_name,
+        avatar: profile_picture,
       });
-
-      if (error) throw error;
-
-      useToast().add({
-        title: "Update Profile",
-        description: "Profile updated successfully.",
-      });
-
-      return data;
     } catch (err) {
       console.error("Error in updateProfile:", err);
-      useToast().add({
-        title: "Update Profile",
-        description: "Failed to update profile.",
-        color: "error",
-      });
       throw err;
     }
   };

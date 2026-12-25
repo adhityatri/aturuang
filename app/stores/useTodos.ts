@@ -1,25 +1,24 @@
-import type { iTodo } from "~/types/todo";
+import type { Todo } from "~/domain/entities/todo";
 
 export const useTodos = defineStore("todos-store", () => {
-  const supabase = useSupabaseClient();
-  const user = useSupabaseUser();
-  const todos = ref<iTodo[]>([]);
+  const {
+    user,
+    listTodos,
+    addTodo: addTodoUseCase,
+    toggleTodo: toggleTodoUseCase,
+    removeTodo: removeTodoUseCase,
+  } = useTodoUseCases();
+
+  const todos = ref<Todo[]>([]);
   const loading = ref(false);
 
   const getTodosByUserId = async () => {
-    if (!user.value?.id) return;
+    const userId = user.value?.id;
+    if (!userId) return;
 
     loading.value = true;
     try {
-      const { data, error } = await supabase
-        .from("todos")
-        .select("*")
-        .eq("user_id", user.value.id)
-        .order("done", { ascending: true })
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      todos.value = data ?? [];
+      todos.value = await listTodos.execute({ userId });
     } catch (err) {
       console.error("Error fetching todos:", err);
     } finally {
@@ -28,43 +27,29 @@ export const useTodos = defineStore("todos-store", () => {
   };
 
   const addTodo = async (text: string, isMonthly: boolean) => {
-    if (!user.value?.id) return;
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const { error } = await supabase
-      .from("todos")
-      .insert({ text, is_monthly: isMonthly, user_id: user.value.id });
-
-    if (error) throw error;
+    await addTodoUseCase.execute({ userId, text, isMonthly });
     await getTodosByUserId();
   };
 
   const toggleTodo = async (id: string) => {
-    if (!user.value?.id) return;
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const todo = todos.value.find((t) => t.id === id);
-    if (!todo) return;
+    const updated = await toggleTodoUseCase.execute({ userId, id });
+    if (!updated) return;
 
-    const { error } = await supabase
-      .from("todos")
-      .update({ done: !todo.done })
-      .eq("id", id)
-      .eq("user_id", user.value.id);
-
-    if (error) throw error;
-    todo.done = !todo.done;
+    todos.value = todos.value.map((todo) => (todo.id === id ? updated : todo));
   };
 
   const removeTodo = async (id: string) => {
-    if (!user.value?.id) return;
+    const userId = user.value?.id;
+    if (!userId) return;
 
-    const { error } = await supabase
-      .from("todos")
-      .delete()
-      .eq("id", id)
-      .eq("user_id", user.value.id);
-
-    if (error) throw error;
-    todos.value = todos.value.filter((t) => t.id !== id);
+    await removeTodoUseCase.execute({ userId, id });
+    todos.value = todos.value.filter((todo) => todo.id !== id);
   };
 
   return { todos, loading, getTodosByUserId, addTodo, toggleTodo, removeTodo };

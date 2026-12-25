@@ -1,21 +1,8 @@
-export type AssetType = "rumah" | "kendaraan" | "tanah" | "perhiasan";
-export type PaymentType = "cash" | "kredit";
+// Kompatibilitas sementara: nama tipe lama dipertahankan untuk UI yang sudah ada.
+// Sumber kanonik ada di domain/entities.
+import type { Asset, CreateAssetInput } from "../domain/entities/asset.ts";
 
-export interface iAsset {
-  id: string;
-  user_id: string;
-  name: string;
-  type: AssetType;
-  payment_type: PaymentType;
-  stnk_renewal_date?: string | null;
-  credit_installment_date?: number | null;
-  created_at: string;
-}
+export type { AssetType, PaymentType } from "../domain/entities/asset.ts";
 
-export interface iAssetCreate {
-  name: string;
-  type: AssetType;
-  payment_type: PaymentType;
-  stnk_renewal_date?: string | null;
-  credit_installment_date?: number | null;
-}
+export type iAsset = Asset;
+export type iAssetCreate = CreateAssetInput;

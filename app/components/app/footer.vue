@@ -1,9 +1,9 @@
 <template>
     <footer
-        class="z-1000 fixed bottom-5 w-full left-[50%] overflow-hidden translate-x-[-50%] h-14 flex items-stretch justify-between gap-2 py-1 px-6"
+        class="z-40 pointer-events-none fixed bottom-5 w-full left-[50%] overflow-hidden translate-x-[-50%] h-14 flex items-stretch justify-between gap-2 py-1 px-6"
     >
         <div
-            class="relative flex rounded-4xl corner-squircle ring-2 ring-accent-green bg-accent-green"
+            class="pointer-events-auto relative flex rounded-4xl corner-squircle ring-2 ring-accent-green bg-accent-green"
         >
             <span
                 v-if="activeIndex !== -1"
@@ -28,7 +28,7 @@
 
         <UButton
             v-if="canCreate"
-            class="z-50 p-4 h-13 rounded-4xl corner-squircle shadow-xl bg-accent-green text-dark hover:scale-105 active:bg-accent-green/70 active:translate-y-0.5 active:translate-x-0.5 active:shadow-none transition-all"
+            class="pointer-events-auto z-50 p-4 h-13 rounded-4xl corner-squircle shadow-xl bg-accent-green text-dark hover:scale-105 active:bg-accent-green/70 active:translate-y-0.5 active:translate-x-0.5 active:shadow-none transition-all"
             icon="solar:add-square-bold"
             @click="handleCreate(true)"
         />

@@ -1,121 +1,71 @@
-import type { aiReceiptResponse, iSumTransactionByMonth, iTransaction } from "~/types/transactions";
+import type {
+  AiReceiptResponse,
+  CategorySummary,
+  GroupedTransaction,
+  MonthlyTransactionSum,
+  Transaction,
+} from "~/domain/entities/transaction";
+import {
+  filterTransactionsByType as filterTransactionsByTypeRule,
+  filterTransactionsInPeriod,
+  sumTransactionExpenses,
+  summarizeMonthlyTransactions,
+  summarizeTransactions,
+} from "~/domain/rules/transaction-summary";
+import {
+  getMonthlyStartDay,
+  getPreviousPeriod,
+  resolveMonthlyPeriod,
+} from "~/domain/rules/monthly-period";
+import { groupTransactionsByDate as groupTransactionsByDateRule } from "~/domain/rules/transaction-grouping";
 
-// Kategori pemindahan dana antar dompet (lihat app/components/wallet/Move.vue).
-// Tidak boleh dihitung sebagai pemasukan/pengeluaran.
-const TRANSFER_CATEGORY_IDS = [23, 24];
+const getErrorMessage = (err: unknown) => (err as { message?: string } | null | undefined)?.message;
 
 const useTransactionsStore = defineStore("transactions-store", () => {
-  const supabaseClient = useSupabaseClient();
-  const user = useSupabaseUser();
+  const {
+    user,
+    listTransactions: listTransactionsUseCase,
+    getCategorySummary: getCategorySummaryUseCase,
+    getMonthlyTransactionSums: getMonthlySumsUseCase,
+    getTransactionsByPeriod: getTransactionsByPeriodUseCase,
+    addTransaction: addTransactionUseCase,
+    deleteTransaction: deleteTransactionUseCase,
+    updateTransactionWallet: updateTransactionWalletUseCase,
+    getTransactionDetail: getTransactionDetailUseCase,
+    getTransactionsByWallet: getTransactionsByWalletUseCase,
+  } = useTransactionsUseCases();
 
-  const transactionsList = ref<iTransaction[]>([]);
-  const currentMonthData = ref<iTransaction[]>([]);
-  const previousMonthData = ref<iTransaction[]>([]);
-  const summaryTransactions = ref<iTransaction[]>([]);
+  const transactionsList = ref<Transaction[]>([]);
+  const currentMonthData = ref<Transaction[]>([]);
+  const previousMonthData = ref<Transaction[]>([]);
+  const summaryTransactions = ref<Transaction[]>([]);
   const loading = ref(false);
   const transaction_limit = ref(5);
-  const transactionByCategory = ref<any[]>([]);
-  const transactionByMonth = ref<iSumTransactionByMonth[]>([]);
-  const transactionDetail = ref<iTransaction | null>(null);
-  const walletTransactions = ref<any[]>([]);
-  const aiResponse = ref<aiReceiptResponse>();
+  const transactionByCategory = ref<CategorySummary[]>([]);
+  const transactionByMonth = ref<MonthlyTransactionSum[]>([]);
+  const transactionDetail = ref<Transaction | null>(null);
+  const walletTransactions = ref<GroupedTransaction[]>([]);
+  const aiResponse = ref<AiReceiptResponse>();
   const aiLoading = ref(false);
   const isCreateOpen = ref(false);
 
-  // Helper: transaksi pemindahan dana antar dompet tidak dihitung sebagai income/expenses
-  const isTransfer = (transaction: iTransaction) =>
-    TRANSFER_CATEGORY_IDS.includes(transaction.category_id ?? 0);
-
-  // Helper: Filter by type
-  const filterByType = (type: string) =>
-    transactionsList.value.filter((t) => t.category_type === type);
-
   // Base totals
-  const income = computed(() => {
-    const data = filterByType("income");
-    return { transactions: data, total: data.reduce((s, t) => s + (t.amount || 0), 0) };
-  });
+  const baseSummary = computed(() => summarizeTransactions(transactionsList.value));
+  const income = computed(() => baseSummary.value.income);
+  const expenses = computed(() => baseSummary.value.expenses);
+  const balance = computed(() => baseSummary.value.balance);
 
-  const expenses = computed(() => {
-    const data = filterByType("expenses");
-    return { transactions: data, total: data.reduce((s, t) => s + (t.amount || 0), 0) };
-  });
+  const monthlyStartDay = computed(() =>
+    getMonthlyStartDay(useBudgets().budgets?.[0]?.monthly_start),
+  );
 
-  const balance = computed(() => income.value.total - expenses.value.total);
-
-  const monthlyStartDay = computed(() => {
-    const raw = useBudgets().budgets?.[0]?.monthly_start;
-    if (!raw) return 1;
-
-    const asNumber = Number(raw);
-    if (Number.isInteger(asNumber) && asNumber >= 1 && asNumber <= 31) return asNumber;
-
-    const asDate = new Date(raw);
-    return isNaN(asDate.getTime()) ? 1 : asDate.getDate();
-  });
-
-  const currentPeriod = computed(() => {
-    const { startDate, endDate } = useMonthlyStart(monthlyStartDay.value);
-    const start = new Date(startDate.value);
-    const end = new Date(endDate.value);
-
-    // Fallback ke bulan kalender berjalan kalau periode gagal dihitung
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-      const now = new Date();
-      return {
-        start: new Date(now.getFullYear(), now.getMonth(), 1),
-        end: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999),
-      };
-    }
-
-    return { start, end };
-  });
-
-  // Geser tanggal sebanyak `delta` bulan dengan clamp jumlah hari
-  // (mis. 31 Mar digeser ke Februari jadi 28/29 Feb, bukan 3 Mar).
-  const shiftMonthClamped = (date: Date, delta: number) => {
-    const target = new Date(date.getFullYear(), date.getMonth() + delta, 1);
-    const daysInTarget = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-
-    return new Date(
-      target.getFullYear(),
-      target.getMonth(),
-      Math.min(date.getDate(), daysInTarget),
-      date.getHours(),
-      date.getMinutes(),
-      date.getSeconds(),
-      date.getMilliseconds(),
-    );
-  };
-
-  // Periode tepat sebelum periode berjalan (monthly_start aware)
-  const previousPeriod = computed(() => {
-    const { start } = currentPeriod.value;
-
-    return { start: shiftMonthClamped(start, -1), end: new Date(start.getTime() - 1) };
-  });
+  const currentPeriod = computed(() => resolveMonthlyPeriod(monthlyStartDay.value));
+  const previousPeriod = computed(() => getPreviousPeriod(currentPeriod.value));
 
   // Monthly breakdown
-  const monthlySummary = computed(() => {
-    const { start, end } = currentPeriod.value;
-
-    const filteredData = currentMonthData.value.filter((t) => {
-      const d = new Date(t.created_at);
-      if (isNaN(d.getTime())) return false;
-
-      return d >= start && d <= end && !isTransfer(t);
-    });
-
-    return filteredData.reduce(
-      (acc, t) => {
-        const amount = Number(t.amount) || 0;
-        if (t.category_type === "expenses") acc.totalExpenses += amount;
-        else if (t.category_type === "income") acc.totalIncomes += amount;
-        return acc;
-      },
-      { filteredData, totalExpenses: 0, totalIncomes: 0 },
-    );
-  });
+  const monthlySummary = computed(() =>
+    summarizeMonthlyTransactions(currentMonthData.value, currentPeriod.value),
+  );
 
   const totalIncomes = computed(() => monthlySummary.value.totalIncomes);
   const totalExpenses = computed(() => monthlySummary.value.totalExpenses);
@@ -132,52 +82,16 @@ const useTransactionsStore = defineStore("transactions-store", () => {
   );
 
   // Grouping logic
-  const groupTransactionsByDate = (source: iTransaction[]) => {
-    const groups = source.reduce(
-      (acc, tx) => {
-        const d = new Date(tx.created_at);
-        if (isNaN(d.getTime())) return acc;
-
-        const key = useIsToday(d)
-          ? "today"
-          : useIsYesterday(d)
-            ? "yesterday"
-            : d.toLocaleDateString();
-        (acc[key] ||= []).push(tx);
-        return acc;
-      },
-      {} as Record<string, iTransaction[]>,
-    );
-
-    return Object.entries(groups)
-      .map(([title, value]) => ({ title, value }))
-      .sort((a, b) => {
-        if (a.title === "today") return -1;
-        if (b.title === "today") return 1;
-        const timeA = a.title === "yesterday" ? Date.now() - 86400000 : new Date(a.title).getTime();
-        const timeB = b.title === "yesterday" ? Date.now() - 86400000 : new Date(b.title).getTime();
-        return timeB - timeA;
-      });
-  };
+  const groupTransactionsByDate = (source: Transaction[]) => groupTransactionsByDateRule(source);
 
   const groupedTransactions = computed(() => groupTransactionsByDate(transactionsList.value));
 
   // Data periode sebelumnya (sumber untuk perbandingan bulan lalu)
   const lastMonthTransactions = computed(() =>
-    previousMonthData.value.filter((t) => {
-      const d = new Date(t.created_at);
-      if (isNaN(d.getTime())) return false;
-
-      const { start, end } = previousPeriod.value;
-      return d >= start && d <= end && !isTransfer(t);
-    }),
+    filterTransactionsInPeriod(previousMonthData.value, previousPeriod.value),
   );
 
-  const lastMonthExpenses = computed(() =>
-    lastMonthTransactions.value
-      .filter((t) => t.category_type === "expenses")
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0),
-  );
+  const lastMonthExpenses = computed(() => sumTransactionExpenses(lastMonthTransactions.value));
 
   // Actions
   const getTransactionsWithCategory = async (params: {
@@ -186,17 +100,11 @@ const useTransactionsStore = defineStore("transactions-store", () => {
   }) => {
     if (!user.value) return;
     try {
-      // gunakan RPC baru: fetch across personal & shared wallets + creator info
-      const { data, error } = await supabaseClient.rpc("get_all_transactions_for_user", {
-        p_user_id: user.value.id,
-        p_category_type_filter: params.category_type_filter,
-        ...(params.page_limit && { p_page_limit: params.page_limit }),
+      const transactions = await listTransactionsUseCase.execute({
+        userId: user.value.id,
+        categoryTypeFilter: params.category_type_filter,
+        pageLimit: params.page_limit,
       });
-      if (error) throw error;
-
-      const transactions = (data || []).sort(
-        (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-      );
 
       transactionsList.value = transactions;
 
@@ -212,124 +120,52 @@ const useTransactionsStore = defineStore("transactions-store", () => {
 
   const getSumTransactionCategory = async () => {
     if (!user.value) return;
-    const { data, error } = await supabaseClient.rpc("get_category_summary");
-    if (!error) transactionByCategory.value = data || [];
-    return data;
+    try {
+      const data = await getCategorySummaryUseCase.execute();
+      transactionByCategory.value = data || [];
+      return data;
+    } catch {
+      return null;
+    }
   };
 
   const get_transactions_by_month = async () => {
     if (!user.value) return;
-    const { data, error } = await supabaseClient.rpc("monthly_transaction_sums_all");
-    if (!error) {
-      transactionByMonth.value = (data || []).map((m: any) => ({
+    try {
+      const data = await getMonthlySumsUseCase.execute();
+      transactionByMonth.value = (data || []).map((m) => ({
         ...m,
         amountFormatted: useFormatPriceIntl(m.total_amount),
       }));
+      return data;
+    } catch {
+      return null;
     }
-    return data;
   };
 
   const deleteTransaction = async (id: string) => {
     if (!user.value) return;
     try {
-      const { data: tx } = await supabaseClient
-        .from("transactions")
-        .select("amount, wallet_id, category_id")
-        .eq("id", id)
-        .single();
-      if (!tx) throw new Error("Not found");
+      await deleteTransactionUseCase.execute({ id });
 
-      const { data: cat } = await supabaseClient
-        .from("categories")
-        .select("type")
-        .eq("id", tx.category_id)
-        .single();
-      const { error: delErr } = await supabaseClient.from("transactions").delete().eq("id", id);
-      if (delErr) throw delErr;
-
-      if (tx.wallet_id) {
-        const { data: w } = await supabaseClient
-          .from("wallets")
-          .select("amount")
-          .eq("id", tx.wallet_id)
-          .single();
-        if (w) {
-          const adj = cat?.type === "expenses" ? tx.amount : -tx.amount;
-          await supabaseClient
-            .from("wallets")
-            .update({ amount: w.amount + adj })
-            .eq("id", tx.wallet_id);
-        }
-      }
       transactionsList.value = transactionsList.value.filter((t) => String(t.id) !== String(id));
       summaryTransactions.value = summaryTransactions.value.filter(
         (t) => String(t.id) !== String(id),
       );
       return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err.message };
+    } catch (err) {
+      return { success: false, error: getErrorMessage(err) };
     }
   };
 
-  const updateTransactionWallet = async (
-    id: string,
-    newWalletId: string,
-  ) => {
+  const updateTransactionWallet = async (id: string, newWalletId: string) => {
     if (!user.value) return;
     try {
-      const { data: tx } = await supabaseClient
-        .from("transactions")
-        .select("amount, wallet_id, category_id")
-        .eq("id", id)
-        .single();
-      if (!tx) throw new Error("Transaksi tidak ditemukan");
+      const result = await updateTransactionWalletUseCase.execute({ id, newWalletId });
 
-      if (tx.wallet_id === newWalletId) {
-        return { success: true, message: "Wallet sama, tidak ada perubahan" };
+      if (!result.changed) {
+        return { success: true, message: result.message };
       }
-
-      const { data: cat } = await supabaseClient
-        .from("categories")
-        .select("type")
-        .eq("id", tx.category_id)
-        .single();
-
-      const isExpense = cat?.type === "expenses";
-      const amount = Number(tx.amount) || 0;
-      const adjExpense = isExpense ? amount : -amount;
-      const adjIncome = isExpense ? -amount : amount;
-
-      if (tx.wallet_id) {
-        const { data: oldWallet } = await supabaseClient
-          .from("wallets")
-          .select("amount")
-          .eq("id", tx.wallet_id)
-          .single();
-        if (oldWallet) {
-          await supabaseClient
-            .from("wallets")
-            .update({ amount: oldWallet.amount + adjExpense })
-            .eq("id", tx.wallet_id);
-        }
-      }
-
-      const { data: newWallet } = await supabaseClient
-        .from("wallets")
-        .select("amount")
-        .eq("id", newWalletId)
-        .single();
-      if (newWallet) {
-        await supabaseClient
-          .from("wallets")
-          .update({ amount: newWallet.amount + adjIncome })
-          .eq("id", newWalletId);
-      }
-
-      const { error: updErr } = await supabaseClient
-        .from("transactions")
-        .update({ wallet_id: newWalletId })
-        .eq("id", id);
-      if (updErr) throw updErr;
 
       transactionsList.value = transactionsList.value.map((t) =>
         String(t.id) === String(id) ? { ...t, wallet_id: newWalletId } : t,
@@ -342,31 +178,18 @@ const useTransactionsStore = defineStore("transactions-store", () => {
       }
 
       return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err.message };
+    } catch (err) {
+      return { success: false, error: getErrorMessage(err) };
     }
   };
 
   const fetchTransactionsByPeriod = async (period: { start: Date; end: Date }) => {
-    const { data, error } = await supabaseClient
-      .from("transactions")
-      .select("*, categories(name, type, icon)")
-      .gte("created_at", period.start.toISOString())
-      .lte("created_at", period.end.toISOString())
-      .order("created_at", { ascending: false });
-
-    if (error) {
+    try {
+      return await getTransactionsByPeriodUseCase.execute({ period });
+    } catch (error) {
       console.error("Error fetching transactions by period:", error, period);
       return [];
     }
-
-    // Flatten relasi categories agar `category_type`/`category_name` konsisten
-    // dengan hasil RPC dan bisa dipakai langsung oleh monthlySummary.
-    return (data || []).map((transaction: any) => ({
-      ...transaction,
-      category_name: transaction.categories?.name ?? transaction.category_name,
-      category_type: transaction.categories?.type ?? transaction.category_type,
-    })) as iTransaction[];
   };
 
   const getTransactionsCurrentMonth = async () => {
@@ -394,22 +217,20 @@ const useTransactionsStore = defineStore("transactions-store", () => {
     }
 
     try {
-      const { data, error } = await supabaseClient.rpc("insert_transaction_and_update_wallet", {
-        p_user_id: user.value.id,
-        p_wallet_id: transactionData.wallet_id,
-        p_category_id: transactionData.category_id,
-        p_amount: transactionData.amount,
-        p_notes: transactionData.notes || null,
+      const data = await addTransactionUseCase.execute({
+        userId: user.value.id,
+        walletId: transactionData.wallet_id,
+        categoryId: transactionData.category_id,
+        amount: transactionData.amount,
+        notes: transactionData.notes,
       });
-
-      if (error) throw error;
 
       await getTransactionsCurrentMonth();
       await getPreviousMonthTransactions();
 
       return { success: true, transactionId: data, message: "Transaction added successfully" };
-    } catch (err: any) {
-      return { success: false, error: err.message, message: "Failed to add transaction" };
+    } catch (err) {
+      return { success: false, error: getErrorMessage(err), message: "Failed to add transaction" };
     }
   };
 
@@ -417,44 +238,31 @@ const useTransactionsStore = defineStore("transactions-store", () => {
     if (!user.value) return;
 
     try {
-      const { data, error } = await supabaseClient.rpc("get_transactions_by_id", {
-        p_transactions_id: id,
-      });
-
-      if (error) {
-        console.error("Error fetching transactions with categories:", error);
-        throw error;
-      }
-
+      const data = await getTransactionDetailUseCase.execute({ id });
       transactionDetail.value = data[0] || null;
       return data;
     } catch (err) {
+      console.error("Error fetching transactions with categories:", err);
       return err;
     }
   };
 
   const filterTransactionsByType = (type: "income" | "expenses" | "all") => {
-    return transactionsList.value.filter((item) => item?.category_type === type);
+    return filterTransactionsByTypeRule(transactionsList.value, type);
   };
 
   const getTransactionsByWalletId = async (walletId: string) => {
     if (!user.value) return;
 
     try {
-      const { data, error } = await supabaseClient
-        .from("transactions")
-        .select("*, categories(type)")
-        .eq("wallet_id", walletId)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
+      const data = await getTransactionsByWalletUseCase.execute({ walletId });
       const result = groupTransactionsByDate(data || []);
       walletTransactions.value = result || [];
       return result;
-    } catch (err: any) {
+    } catch (err) {
       return {
         success: false,
-        error: err.message,
+        error: getErrorMessage(err),
         message: "Failed to get transactions by wallet id",
       };
     }

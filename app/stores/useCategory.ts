@@ -1,26 +1,15 @@
-import type { categoryType, iCategory } from "~/types/category";
+import type { Category, CategoryType } from "~/domain/entities/category";
 
 export const useCategory = defineStore("category-store", () => {
-  const categories = ref<iCategory[]>([]);
-  const supabase = useSupabaseClient();
-  const user = useSupabaseUser();
+  const { user, listCategories, createCategory } = useCategoryUseCases();
 
+  const categories = ref<Category[]>([]);
   const isLoading = ref(false);
-  const getCategoryByType = async (type: categoryType) => {
+
+  const getCategoryByType = async (type: CategoryType) => {
     try {
       isLoading.value = true;
-
-      let query = supabase.from("categories").select().neq("id", "23").neq("id", "24");
-
-      if (type === "all") {
-        query = query.in("type", ["income", "expenses"]);
-      } else {
-        query = query.eq("type", type);
-      }
-      const { data, error } = await query;
-
-      if (error) throw error;
-      categories.value = data || [];
+      categories.value = await listCategories.execute({ type });
     } catch (error) {
       console.log(error);
     } finally {
@@ -28,7 +17,7 @@ export const useCategory = defineStore("category-store", () => {
     }
   };
 
-  const selectedCategory = ref<iCategory>();
+  const selectedCategory = ref<Category>();
   const itemList = computed(() =>
     categories.value?.map((item) => {
       return {
@@ -38,18 +27,23 @@ export const useCategory = defineStore("category-store", () => {
         category: item.type,
         created_at: item.created_at,
       };
-      // return { label: item.name, value: item.id };
     }),
   );
-  // ... di dalam return useCategory
-  const insert = async (item: { name: string; type: categoryType; icon: string }) => {
+
+  const insert = async (item: { name: string; type: CategoryType; icon: string }) => {
+    const userId = user.value?.id;
+    if (!userId) {
+      return { data: null, error: new Error("User belum login") };
+    }
+
     try {
-      const payload = { ...item, created_by: user.value };
-      const { data, error } = await supabase.from("categories").insert(payload).select().single();
-      if (error) throw error;
+      const data = await createCategory.execute({
+        userId,
+        category: item,
+      });
       categories.value.unshift(data);
       return { data, error: null };
-    } catch (error: any) {
+    } catch (error) {
       return { data: null, error };
     }
   };

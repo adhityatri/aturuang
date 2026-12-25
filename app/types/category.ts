@@ -1,9 +1,7 @@
-export type iCategory = {
-  id: number;
-  name: string;
-  type: string;
-  created_at: string;
-  icon: string;
-};
+// Kompatibilitas sementara: nama tipe lama dipertahankan untuk UI yang sudah ada.
+// Sumber kanonik ada di domain/entities.
+import type { Category } from "../domain/entities/category.ts";
 
-export type categoryType = "income" | "expenses" | "all";
+export type { CategoryType as categoryType } from "../domain/entities/category.ts";
+
+export type iCategory = Category;

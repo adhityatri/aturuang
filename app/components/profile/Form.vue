@@ -223,14 +223,24 @@ const onSubmit = async () => {
     try {
         await profileStore.updateProfile(state.full_name, state.profile_picture);
 
+        useToast().add({
+            title: "Update Profile",
+            description: "Profile updated successfully.",
+        });
+
         if (homePicture.value?.hasPending) {
             const uploaded = await homePicture.value.upload();
             if (!uploaded) return;
         }
 
         isOpen.value = false;
-    } catch {
-        // Profile store and home picture component already report their errors.
+    } catch (err) {
+        console.error("Error in updateProfile:", err);
+        useToast().add({
+            title: "Update Profile",
+            description: "Failed to update profile.",
+            color: "error",
+        });
     } finally {
         saving.value = false;
     }
